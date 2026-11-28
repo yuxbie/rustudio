@@ -26,14 +26,17 @@ Legend: [x] done, [ ] todo
 - [x] Remove self-tests for account and cloud
 - [x] Remove CLI flags `--team-create`, `--open-roblox`, `--roblox-picker`, `--local-copy`
 - [x] Replace cloud layer with an inert shim (`src/cloud_ui.rs`) so the rest compiles
-- [ ] Rewrite Start Page: local only (New, Open file, Recent), drop Experiences/Groups/Shared lists
-- [ ] Rewrite Experience Settings as local game settings (own fields, no Roblox web), keep `secrets` helpers
-- [ ] Remove `cloud_ui.rs` shim and every `Editor.cloud` use (game_settings_ui, start_page, studio_actions, studio_ribbon, viewport, studio_hooks)
-- [ ] Remove `Document.cloud` / `CloudOrigin` from core, `PendingAction::OpenCloud`, `restart` cloud branch
-- [ ] Remove dead menu/ribbon items (Toolbox, Asset Manager, Publish, Manage Plugins, Save to Roblox, Team Create)
+- [x] Rewrite Start Page: local only (New, Open file, Recent), drop Experiences/Groups/Shared lists
+- [x] Rewrite Experience Settings as local game settings (own fields, no Roblox web), keep `secrets` helpers
+- [ ] Remove `cloud_ui.rs` shim (now only inert Editor methods and fields; its Roblox types go with the account crate) and every `Editor.cloud` use (game_settings_ui, start_page, studio_actions, studio_ribbon, viewport, studio_hooks)
+- [x] Remove `Document.cloud` / `CloudOrigin` from core, `PendingAction::OpenCloud`, `restart` cloud branch
+- [x] Remove Save/Publish to Roblox actions, Team Create and Collaborate ribbon buttons
+- [ ] Remove remaining dead menu items (Toolbox, Asset Manager, Manage Plugins entries in studio_ui menus)
 - [ ] Remove File Sync live (Team Create) paths: `live_watch`, commits, drafts, `LiveActivity`
 - [ ] Delete `src/update.rs` self-update from Roblox-hosted/upstream releases if it points there; add own update channel or none
-- [ ] Delete `group_icons.rs` (thumbnail fetch) and `start_page/group_cache.rs`
+- [x] Delete `group_icons.rs` (thumbnail fetch) and `start_page/group_cache.rs`
+
+- [x] Cross-place teleport download removed (play_teleport only reuses the open place)
 
 ## Phase 2: engine domains (crates/rustudio-engine)
 - [x] Replace `web_social*` (Marketplace, Social, Teleport, Group, Moderation, Ads, ...) with a no-op stub
