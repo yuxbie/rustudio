@@ -59,8 +59,6 @@ pub enum Tab {
     AvatarSettings,
     /// Studio's Terrain Editor (Home / View > Terrain Editor).
     TerrainEditor,
-    /// Studio's Asset Manager (Home > Assets, Window > Asset Manager): src/asset_manager.
-    AssetManager,
     /// File Sync (src/file_sync): the project attached to the place.
     FileSync,
     /// The Device Simulator's Controller Emulator (src/device_sim/controller.rs):
@@ -114,9 +112,6 @@ pub struct Harness {
     pub ui_shots: Option<crate::ui_shots::UiShots>,
     /// `--open-roblox ID|URL`: open that place from Roblox once the session
     /// is checked.
-    pub open_roblox: Option<(u64, bool)>,
-    pub team_create: Option<(u64, u64)>,
-    pub roblox_settings: bool,
     /// `--action NAME@S` menu actions now due (run where the egui context is).
     pub ui_due: Vec<String>,
     /// `--overlays`: with --no-ui, keep the editor's view overlays (grid,
@@ -179,10 +174,6 @@ impl Harness {
             },
             selftest: None,
             ui_shots: None,
-            open_roblox: None,
-            team_create: None,
-            roblox_picker: None,
-            roblox_settings: false,
             ui_due: Vec::new(),
             overlays: false,
             plugin_files: Vec::new(),
@@ -261,14 +252,10 @@ pub struct Editor {
     /// RUSTUDIO_CONTROL: the comparison-capture socket (src/control.rs).
     #[cfg(unix)]
     pub control: Option<crate::control::Control>,
-    /// The built-in MCP server and its panel (src/mcp).
-    pub mcp: crate::mcp::Mcp,
     /// File Sync: a project folder attached to the open place (src/file_sync).
     pub file_sync: crate::file_sync::FileSync,
     /// The Terrain Editor's tools and settings.
     pub terrain_ed: crate::terrain_editor::TerrainEditor,
-    /// The Asset Manager panel's state (src/asset_manager), kept while hidden.
-    pub asset_manager: crate::asset_manager::AssetManager,
     /// The MicroProfiler window while its tab is open (recording runs while
     /// it exists; dropping it stops recording).
     pub profiler: Option<rustudio_profiler_ui::ProfilerWindow>,
@@ -470,10 +457,8 @@ impl RustudioApp {
             plugin_bar: Default::default(),
             #[cfg(unix)]
             control: None,
-            mcp: Default::default(),
             file_sync: Default::default(),
             terrain_ed: Default::default(),
-            asset_manager: Default::default(),
             profiler: None,
             fly_held: 0.0,
             fly_idle: 0.0,
@@ -576,10 +561,6 @@ impl RustudioApp {
             // RUSTUDIO_NO_SESSION=1 keeps any run signed out.
             ed.game.account.restore();
         }
-        if let Some((u, p)) = ed.harness.team_create { ed.open_team_create(u, p); }
-        ed.cloud.open_when_ready = ed.harness.open_roblox.map(|(p, copy)| (p, None, copy));
-        ed.cloud.picker_when_ready = ed.harness.roblox_picker;
-        ed.cloud.settings_open = ed.harness.roblox_settings;
         #[cfg(unix)]
         if let Ok(path) = std::env::var("RUSTUDIO_CONTROL") {
             match crate::control::Control::listen(&path) {
@@ -915,11 +896,6 @@ impl Editor {
     /// A file dialog closed: act on its answer.
     pub fn poll_file_dialogs(&mut self) {
         use crate::file_dialog::Purpose;
-        if let Some((purpose, paths)) = self.dialogs.poll_multi() {
-            if !paths.is_empty() && purpose == Purpose::AssetManagerImport {
-                self.asset_manager_import_files(paths);
-            }
-        }
         let Some((purpose, path)) = self.dialogs.poll() else {
             return;
         };
@@ -949,7 +925,6 @@ impl Editor {
                     d.parent = path.display().to_string();
                 }
             }
-            Purpose::AssetManagerImport => self.asset_manager_import_files(vec![path]),
             Purpose::TemplateAdd | Purpose::TemplateThumb(_) | Purpose::TemplateReplace(_) => self.start_template_file(&purpose, path),
             Purpose::GameSettingsIcon => self.game_settings_picked_image(true, path),
             Purpose::GameSettingsThumbnail => self.game_settings_picked_image(false, path),
@@ -973,17 +948,6 @@ impl Editor {
     pub fn save(&mut self) {
         if self.project.is_some() {
             return self.save_project();
-        }
-        // A local copy of a Team Create place saves to a file.
-        if self.game.doc.cloud.as_ref().is_some_and(|o| o.local_copy) {
-            return match self.game.doc.path.clone() {
-                Some(p) => self.save_to(p),
-                None => self.save_as(),
-            };
-        }
-        // A place opened from Roblox: Ctrl+S is Save to Roblox, as in Studio.
-        if self.game.doc.cloud.is_some() || self.live_team_create_ids().is_some() {
-            return self.save_cloud(rustudio_account::VersionType::Saved, false);
         }
         match self.game.doc.path.clone() {
             Some(p) => self.save_to(p),
@@ -1619,8 +1583,7 @@ impl Editor {
 
     /// Asks before throwing away unsaved changes.
     pub fn request(&mut self, action: PendingAction) {
-        // A live Team Create document asks only for what the server lacks.
-        if self.leave_check() != crate::cloud_ui::live_status::Leave::Free && self.harness.selftest.is_none() {
+        if self.game.doc.dirty() && self.harness.selftest.is_none() {
             self.confirm_discard = Some(action);
         } else {
             self.perform(action);
@@ -1655,12 +1618,8 @@ impl Editor {
     /// and exits this one.
     fn restart(&mut self) {
         let mut args: Vec<String> = Vec::new();
-        if let Some((universe, place)) = self.live_team_create_ids() {
-            args = vec!["--team-create".into(), universe.to_string(), place.to_string()];
-        } else if let Some(path) = &self.game.doc.path {
+        if let Some(path) = &self.game.doc.path {
             args.push(path.display().to_string());
-        } else if let Some(origin) = &self.game.doc.cloud {
-            args = vec!["--open-roblox".into(), origin.place_id.to_string(), "--local-copy".into()];
         }
         // After an update the running file was renamed: start the new one.
         let exe = crate::update::installed_exe()
@@ -1679,7 +1638,6 @@ impl Editor {
     fn status_bar(&mut self, ui: &mut egui::Ui) {
         self.hud.status_drawn = true;
         ui.horizontal(|ui| {
-            self.live_status_ui(ui);
             let sel = self.game.doc.selection.len();
             if let Some(s) = self.game.play_status() {
                 ui.label(RichText::new(format!("● {s}")).color(theme::ERROR).strong());
@@ -1764,31 +1722,7 @@ impl Editor {
             return;
         };
         let mut decided: Option<bool> = None;
-        let leave = self.leave_check();
         egui::Modal::new(egui::Id::new("confirm_discard")).show(ctx, |ui| {
-            if let crate::cloud_ui::live_status::Leave::Ask { lacking, note } = &leave {
-                if !note.is_empty() {
-                    ui.label(RichText::new("Leave without these edits?").strong());
-                    ui.label(note);
-                    egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
-                        for item in lacking {
-                            ui.label(format!("• {item}"));
-                        }
-                    });
-                    ui.horizontal(|ui| {
-                        if ui.button("Save As…").clicked() {
-                            self.save_as();
-                        }
-                        if ui.button("Close anyway").clicked() {
-                            decided = Some(true);
-                        }
-                        if ui.button("Cancel").clicked() {
-                            decided = Some(false);
-                        }
-                    });
-                    return;
-                }
-            }
             ui.label(RichText::new("Discard unsaved changes?").strong());
             ui.label(format!(
                 "{} has changes that are not saved.",
@@ -1871,8 +1805,6 @@ impl TabViewer for Viewer<'_> {
             Tab::AvatarSettings => self.ed.avatar_settings_ui(ui),
             Tab::TerrainEditor => self.ed.terrain_editor_ui(ui),
             Tab::Plugin(n) => self.ed.plugin_widget_ui(ui, *n),
-            Tab::Toolbox => self.ed.toolbox_ui(ui),
-            Tab::AssetManager => self.ed.asset_manager_ui(ui),
             Tab::FileSync => self.ed.file_sync_panel_ui(ui),
             Tab::ControllerEmulator => self.ed.controller_emulator_ui(ui),
             Tab::Profiler => {
@@ -2377,15 +2309,6 @@ impl RustudioApp {
         ed.file_sync_tick();
         ed.template_preview_tick();
         ed.plugins_tick();
-        if ed.native_tool_loaded(crate::plugin_host::builtin_suite::TOOLBOX_ID) {
-            ed.toolbox_tick(&ctx);
-        }
-        if ed.native_tool_loaded(crate::plugin_host::builtin_suite::ASSET_MANAGER_ID) {
-            ed.asset_manager_tick(&ctx);
-        }
-        if ed.native_tool_loaded(crate::plugin_host::builtin_suite::TOOLBOX_ID) {
-            ed.toolbox_harness_tick();
-        }
         if self.ed.harness.run.no_ui {
             self.no_ui_frame(ui, &ctx, frame_start, dt);
             return;
@@ -2424,7 +2347,7 @@ impl RustudioApp {
         }
 
         if ctx.input(|i| i.viewport().close_requested())
-            && ed.leave_check() != crate::cloud_ui::live_status::Leave::Free
+            && ed.game.doc.dirty()
             && ed.harness.run.screenshot.is_none()
             && ed.harness.selftest.is_none()
             && ed.harness.run.bench.is_none()
@@ -2460,11 +2383,7 @@ impl RustudioApp {
         // The Start Page replaces the editor's chrome until something opens.
         if ed.start_page_ui(ui) {
             ed.confirm_ui(&ctx);
-            ed.account_window(&ctx);
-            ed.cloud_windows(&ctx);
-            ed.mcp_windows(&ctx);
             ed.file_sync_popover_ui(&ctx);
-            ed.mcp_tick(&ctx);
             if ed.harness.run.screenshot.is_some() {
                 ed.harness_tick(&ctx);
                 ctx.request_repaint();
@@ -2693,12 +2612,9 @@ impl RustudioApp {
         ed.user_screenshot_tick(&ctx);
         rustudio_engine::runtime::domains::assets_cloud::capture::frame_tick(&ctx, ed.game.viewport_rect);
         ed.confirm_ui(&ctx);
-        ed.account_window(&ctx);
         if ed.native_tool_loaded(crate::plugin_host::builtin_suite::RIG_BUILDER_ID) {
             ed.character_builder_window(&ctx);
         }
-        ed.cloud_windows(&ctx);
-        ed.mcp_windows(&ctx);
         ed.file_sync_popover_ui(&ctx);
         self.watchdog.stage("dock UI", "harness and screenshot readback");
         self.finish_frame(&ctx, frame_start, dt);
@@ -2714,7 +2630,6 @@ impl RustudioApp {
         ed.harness_tick(&ctx);
         #[cfg(unix)]
         ed.control_tick(&ctx);
-        ed.mcp_tick(&ctx);
         ed.edit_audio_tick();
         ed.ui_shots_tick(&ctx);
         let work_ms = frame_start.elapsed().as_secs_f32() * 1000.0;

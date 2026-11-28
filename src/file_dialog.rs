@@ -30,7 +30,6 @@ pub enum Purpose {
     /// File Sync: the project to attach.
     FileSyncProject,
     /// Asset Manager > Import: one or more local files to import/upload.
-    AssetManagerImport,
     /// Start Page > Open a Template > Edit: a place file to add as a template.
     TemplateAdd,
     /// … an image for one of the person's templates (by key).

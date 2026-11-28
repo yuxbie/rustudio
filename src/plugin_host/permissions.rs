@@ -75,40 +75,7 @@ pub fn take_notes() -> Vec<String> {
     std::mem::take(&mut *NOTES.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
-pub fn use_store_checks() {
-    use crate::plugin_store::permissions::{self as store, Access};
-    fn map(a: Access, deny: String) -> Decision {
-        match a {
-            Access::Allowed => Decision::Allow,
-            Access::Denied => Decision::Deny(deny),
-            Access::Pending if AUTO_DENY.load(std::sync::atomic::Ordering::Relaxed) => {
-                let what = store::global()
-                    .lock()
-                    .ok()
-                    .and_then(|g| g.prompts.first().map(|p| format!("{} ({:?})", p.plugin_id, p.ask)))
-                    .unwrap_or_default();
-                let note = format!(
-                    "rustudio: a plugin permission prompt nobody can answer in this run (--no-ui): {what} refused for this run (--action plugin-prompt:allow@S answers it)"
-                );
-                let mut n = NOTES.lock().unwrap_or_else(|e| e.into_inner());
-                if !n.contains(&note) {
-                    n.push(note);
-                }
-                Decision::Deny(deny)
-            }
-            Access::Pending => Decision::Pending,
-        }
-    }
-    set_http_check(|plugin, url| {
-        map(
-            store::check_http(plugin, plugin, url),
-            format!("HttpError: {} is not allowed to reach {}", plugin, store::domain_of(url)),
-        )
-    });
-    set_injection_check(|plugin| {
-        map(store::check_script_injection(plugin, plugin), format!("{plugin} is not allowed to inject scripts"))
-    });
-}
+pub fn use_store_checks() {}
 
 /// Before a plugin's HttpService request (services.rs http_start).
 pub fn check_http(lua: &Lua, url: &str) -> mlua::Result<()> {

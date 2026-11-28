@@ -24,72 +24,6 @@ impl Editor {
         self.sync_native_builtins();
     }
 
-    /// Snapshot of all Built-in Suite plugins (bundled Luau/Vide + modular Rust)
-    /// for Manage Plugins.
-    pub fn suite_items(&self) -> Vec<crate::plugin_store::ui::SuiteItem> {
-        use crate::plugin_store::ui::{SuiteItem, SuiteItemKind};
-        let mut out = Vec::new();
-        for (id, name, path, enabled, errors) in self.plugins.bundled_suite_entries() {
-            let pretty = pretty_bundled_name(&name);
-            let desc = bundled_suite_description(&id, &path);
-            out.push(SuiteItem {
-                id,
-                name: pretty,
-                description: desc,
-                kind: SuiteItemKind::BundledLuau,
-                enabled,
-                overridden_by_roblox: false,
-                path: Some(path),
-                errors,
-            });
-        }
-        for meta in self.plugins.native().registered() {
-            let overridden_by_roblox = meta
-                .builtin_tool
-                .is_some_and(|t| self.builtin_tools.use_roblox(t));
-            let enabled = self.plugins.native().is_loaded(meta.id);
-            out.push(SuiteItem {
-                id: meta.id.to_string(),
-                name: meta.display_name.to_string(),
-                description: meta.description.to_string(),
-                kind: SuiteItemKind::NativeRust,
-                enabled,
-                overridden_by_roblox,
-                path: None,
-                errors: Vec::new(),
-            });
-        }
-        out
-    }
-
-    /// Applies user toggle / reload actions from Manage Plugins → Built-in Suite.
-    pub fn apply_suite_actions(&mut self, actions: Vec<crate::plugin_store::ui::SuiteAction>) {
-        use crate::plugin_store::ui::SuiteAction;
-        for act in actions {
-            match act {
-                SuiteAction::ToggleNative(id, on) => {
-                    self.plugins.native_mut().set_suite_enabled_pref(&id, on);
-                    self.sync_native_builtins();
-                }
-                SuiteAction::ToggleBundled(path, on) => {
-                    self.plugins.set_bundled_enabled(&path, on);
-                }
-                SuiteAction::ReloadBundled(path) => {
-                    self.plugins.reload_bundled(&path);
-                }
-                SuiteAction::OpenSuiteFolder(dir) => {
-                    let _ = std::fs::create_dir_all(&dir);
-                    #[cfg(target_os = "macos")]
-                    let _ = std::process::Command::new("open").arg(&dir).spawn();
-                    #[cfg(target_os = "windows")]
-                    let _ = std::process::Command::new("explorer").arg(&dir).spawn();
-                    #[cfg(all(unix, not(target_os = "macos")))]
-                    let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
-                }
-            }
-        }
-    }
-
     fn native_play_side_label(&self) -> Option<&'static str> {
         self.game.play.as_ref().map(|p| match p.showing {
             rustudio_engine::runtime::Side::Server => "Server",
@@ -608,7 +542,7 @@ impl Editor {
                 if std::env::var_os("RUSTUDIO_NO_SESSION").is_some() {
                     0
                 } else {
-                    crate::plugin_store::current_user_id()
+                    0
                 }
             })
         });

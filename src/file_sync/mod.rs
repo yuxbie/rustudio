@@ -49,7 +49,6 @@ use rbx_dom_weak::types::{Ref, Variant};
 use rustudio_core::doc::{self, Mark, Marks};
 
 use crate::app::Editor;
-use crate::cloud_ui::DraftState;
 use crate::project::{FileKind, Origin, Snap};
 use crate::project_sync::ProjectState;
 use plan::{Opts, Scope};
@@ -907,65 +906,7 @@ impl Editor {
             }
             return;
         }
-        let commits = std::mem::take(&mut self.file_sync.commits);
-        let mut keep = Vec::new();
-        for mut c in commits {
-            let age = c.since.elapsed().as_secs_f32();
-            match (c.sent, self.live_draft_state(c.r)) {
-                (_, DraftState::NotLive) => {
-                    if age > 10.0 {
-                        self.file_sync.set_status(c.log, "not on the Team Create server; not committed", Some(false));
-                        continue;
-                    }
-                }
-                (false, DraftState::Local) => match self.mcp_commit_draft(c.r) {
-                    Ok(m) => {
-                        c.sent = true;
-                        self.file_sync.set_status(c.log, format!("draft {m}"), None);
-                    }
-                    Err(e) => {
-                        self.file_sync.set_status(c.log, format!("commit failed: {e}"), Some(false));
-                        self.file_sync.error = Some(format!("{}: {e}", c.path));
-                        continue;
-                    }
-                },
-                (false, DraftState::Clean) => {
-                    if age > 3.0 {
-                        self.file_sync.set_status(c.log, "the server already has this source", Some(true));
-                        continue;
-                    }
-                }
-                (_, DraftState::Conflict) => {
-                    if !c.conflict {
-                        c.conflict = true;
-                        self.file_sync.set_status(c.log, "conflict: the server has a newer version; not replaced (File Sync panel: Replace server)", Some(false));
-                        self.file_sync_log(LogLevel::Error, format!("{}: someone changed it on the server; the file's version was NOT committed. Replace the server's from the File Sync panel, or keep theirs", c.path), None);
-                    }
-                }
-                (true, DraftState::Committing) => {
-                    if age > COMMIT_TIMEOUT_S {
-                        self.file_sync.set_status(c.log, "the server hasn't confirmed the commit (the draft is kept)", Some(false));
-                        continue;
-                    }
-                }
-                (true, DraftState::Clean) => {
-                    self.file_sync.set_status(c.log, "committed: confirmed by the server", Some(true));
-                    continue;
-                }
-                (true, DraftState::Submitted) => {
-                    self.file_sync.set_status(c.log, "sent as a Source property (the server doesn't confirm these)", Some(true));
-                    continue;
-                }
-                (_, DraftState::Rejected) => {
-                    self.file_sync.set_status(c.log, "rejected by the server (the draft is kept)", Some(false));
-                    self.file_sync.error = Some(format!("{}: the server rejected the commit", c.path));
-                    continue;
-                }
-                _ => {}
-            }
-            keep.push(c);
-        }
-        self.file_sync.commits = keep;
+        self.file_sync.commits.clear();
     }
 
     /// Replaces the server's newer version with the file's (the person chose it).

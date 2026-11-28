@@ -35,7 +35,7 @@ static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 pub fn data_root() -> PathBuf {
     match std::env::var_os("RUSTUDIO_PLUGIN_DATA") {
         Some(p) if !p.is_empty() => PathBuf::from(p),
-        _ => crate::plugin_store::default_root(),
+        _ => std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/rustudio/plugins")).unwrap_or_else(|| PathBuf::from("plugins")),
     }
 }
 

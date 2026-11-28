@@ -99,11 +99,8 @@ fn load(ctx: &egui::Context, host: &str, dir: &Path, ids: &[u64]) {
     });
 }
 
-fn get(url: &str) -> Option<Vec<u8>> {
-    match crate::toolbox::api::anon_get(url) {
-        Ok((200, b)) => Some(b),
-        _ => None,
-    }
+fn get(_url: &str) -> Option<Vec<u8>> {
+    None
 }
 
 /// `(groupId, imageUrl)` for each finished thumbnail.

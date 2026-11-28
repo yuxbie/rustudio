@@ -445,10 +445,6 @@ pub fn run() -> eframe::Result<()> {
     // `rustudio mcp`: the stdio MCP bridge to the open windows (src/mcp/
     // bridge.rs). No window, nothing else on stdout.
     {
-        let argv: Vec<String> = std::env::args().collect();
-        if argv.get(1).is_some_and(|a| a == "mcp") {
-            std::process::exit(mcp::bridge::run(&argv[2..]));
-        }
     }
     // Headless runs are silent unless --audio (before any thread starts).
     {
@@ -509,16 +505,6 @@ pub fn run() -> eframe::Result<()> {
     // context for a local file (a copy of a Roblox place).
     if let Some(p) = std::env::var("RUSTUDIO_PLACE_CONTEXT").ok().and_then(|v| v.parse().ok()) {
         rustudio_account::session::set_place_context(p);
-    }
-    // Plugin store commands (src/plugin_store/cli.rs), no window.
-    {
-        let argv: Vec<String> = std::env::args().collect();
-        if let Some(code) = plugin_store::cli::run(&argv) {
-            std::process::exit(code);
-        }
-        if let Some(code) = toolbox::cli::run(&argv) {
-            std::process::exit(code);
-        }
     }
     // `--install-studio-content`: download Studio's built-in content from
     // Roblox's CDN into ~/.local/share/rustudio/studio, then exit.
@@ -677,11 +663,6 @@ pub fn run() -> eframe::Result<()> {
     let mut bench_vsync = false;
     let mut log_out: Option<PathBuf> = None;
     let mut actions: Vec<(f32, app::HarnessAction)> = Vec::new();
-    let mut open_roblox: Option<u64> = None;
-    let mut team_create: Option<(u64, u64)> = None;
-    let mut roblox_picker: Option<cloud_ui::PickerTab> = None;
-    let mut roblox_settings = false;
-    let mut local_copy = false;
     let mut no_ui = false;
     let mut overlays = false;
     let mut device: Option<String> = None;
@@ -1037,37 +1018,6 @@ pub fn run() -> eframe::Result<()> {
                 }
                 return Ok(());
             }
-            "--team-create" => {
-                let universe = args.next().and_then(|v| v.parse::<u64>().ok()).filter(|v| *v != 0);
-                let place = args.next().and_then(|v| v.parse::<u64>().ok()).filter(|v| *v != 0);
-                match (universe, place) {
-                    (Some(u), Some(p)) => team_create = Some((u, p)),
-                    _ => { eprintln!("--team-create requires UNIVERSE_ID PLACE_ID"); std::process::exit(2); }
-                }
-            }
-            "--open-roblox" => {
-                let v = args.next().unwrap_or_default();
-                match rustudio_account::parse_place_ref(&v) {
-                    Ok(p) => open_roblox = Some(p.place_id),
-                    Err(e) => {
-                        eprintln!("--open-roblox: {e}");
-                        std::process::exit(2);
-                    }
-                }
-            }
-            "--local-copy" => local_copy = true,
-            "--roblox-picker" => {
-                let v = args.next().unwrap_or_default();
-                match cloud_ui::PickerTab::parse(&v) {
-                    Some(t) => roblox_picker = Some(t),
-                    // File > Experience Settings instead of the picker.
-                    None if v == "settings" => roblox_settings = true,
-                    None => {
-                        eprintln!("--roblox-picker: {v:?} (recent, mine, groups, shared or settings)");
-                        std::process::exit(2);
-                    }
-                }
-            }
             "--demo" => demo = true,
             "--play" => start_play = true,
             "--no-ui" => no_ui = true,
@@ -1160,10 +1110,6 @@ pub fn run() -> eframe::Result<()> {
         },
         selftest: selftest.map(selftest::SelfTest::new),
         ui_shots: ui_shots.map(ui_shots::UiShots::new),
-        open_roblox: open_roblox.map(|p| (p, local_copy)),
-        team_create,
-        roblox_picker,
-        roblox_settings,
         ui_due: Vec::new(),
         overlays,
         plugin_files,

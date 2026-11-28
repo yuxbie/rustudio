@@ -17,8 +17,6 @@ use crate::viewport::Handle;
 mod duplicate_drag;
 mod drag_parity;
 mod movement_r6;
-mod account;
-mod cloud;
 mod anim;
 mod avatar;
 mod bloom;
@@ -109,7 +107,6 @@ pub struct SelfTest {
     ted: terrain_ed::TerrainEdTest,
     fid: fidelity::FidTest,
     fid_started: bool,
-    cloud: cloud::CloudTest,
 }
 
 /// Ctrl as egui-winit reports it on Linux: both `ctrl` and `command` set.
@@ -219,7 +216,6 @@ impl SelfTest {
             ted: Default::default(),
             fid: fidelity::FidTest::default(),
             fid_started: false,
-            cloud: cloud::CloudTest::default(),
         }
     }
 
@@ -2151,8 +2147,6 @@ impl SelfTest {
             76..=79 => return self.tick_anim(f, ed),
             // Studio's own R15 / R6 bodies and layered clothing.
             80..=83 => return self.tick_avatar(f, ed),
-            // The session cookie, the rig picker, login-only catalog assets.
-            84..=91 => return self.tick_account(f, ed),
             // Place A played in its own process, judged against Studio's capture.
             92..=93 => return self.tick_fidelity(f, ed),
             // Sound: Ended / DidLoop, Playing vs Play(), regions, missing assets.

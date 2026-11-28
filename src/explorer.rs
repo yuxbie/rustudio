@@ -607,18 +607,6 @@ impl Editor {
             }
             resp.dnd_set_drag_payload(DragRefs(refs));
         }
-        // A Toolbox card dropped on this row: inserted into it.
-        if resp.dnd_hover_payload::<crate::toolbox::ui::ToolboxDrag>().is_some() {
-            painter.rect_stroke(rect, 0.0, egui::Stroke::new(1.0, rustudio_engine::theme::SELECT), egui::StrokeKind::Inside);
-        }
-        // (egui's dnd_release_payload takes whatever payload there is, of
-        // any type: ask only for the kind being carried, or an Explorer drag
-        // released here would be eaten by the Toolbox's check)
-        if egui::DragAndDrop::has_payload_of_type::<crate::toolbox::ui::ToolboxDrag>(ui.ctx()) {
-            if let Some(p) = resp.dnd_release_payload::<crate::toolbox::ui::ToolboxDrag>() {
-                self.toolbox_insert(p.0, crate::toolbox::insert::Target::Parent(r));
-            }
-        }
         if let Some(p) = resp.dnd_release_payload::<DragRefs>() {
             let target = match drop.unwrap_or(Drop::Into) {
                 Drop::Into => r,

@@ -150,15 +150,6 @@ pub fn answer_oldest(text: &str) {
     }
     let id = open.as_ref().map(|p| p.0);
     let Some(id) = id else {
-        // No dialog of ours: the plugin store's permission prompt (HTTP to a
-        // domain, script injection), answered allow / deny.
-        if let Ok(mut g) = crate::plugin_store::permissions::global().lock() {
-            if !g.prompts.is_empty() {
-                let p = g.prompts.remove(0);
-                let allow = matches!(text.to_ascii_lowercase().as_str(), "allow" | "yes" | "ok");
-                g.answer(&p, allow);
-            }
-        }
         return;
     };
     let a = answer_for(&open.map(|p| p.1).unwrap_or(PromptKind::Import3d { rig: false }), text);
