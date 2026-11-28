@@ -69,6 +69,7 @@ pub enum PickerTab {
 
 pub struct LiveActivity {
     pub joined: bool,
+    pub unsynced: usize,
 }
 
 pub struct CloudUi {
