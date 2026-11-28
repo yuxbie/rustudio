@@ -25,7 +25,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake g++ pkg-config \
-            libasound2-dev libwayland-dev libxkbcommon-dev libx11-dev libssl-dev
+            libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev libssl-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -52,7 +52,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake g++ pkg-config \
-            libasound2-dev libwayland-dev libxkbcommon-dev libx11-dev libssl-dev
+            libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev libssl-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
