@@ -85,38 +85,12 @@ impl Game {
     fn load_destination(&mut self, req: &Request) -> Receiver<Result<Document, String>> {
         let (tx, rx) = mpsc::channel();
         let open = self.play_saved_doc();
-        let is_open = |d: &&Document| match d.cloud.as_ref() {
-            Some(o) => o.place_id == req.place_id,
-            // (a live Team Create document: the place Play started on)
-            None => self.play_origin.is_some_and(|(_, p)| p == req.place_id),
-        };
+        let is_open = |_: &&Document| self.play_origin.is_some_and(|(_, p)| p == req.place_id);
         if let Some(saved) = open.filter(is_open) {
             let _ = tx.send(Ok(play_copy(saved)));
-            return rx;
+        } else {
+            let _ = tx.send(Err(format!("place {} is not available offline", req.place_id)));
         }
-        let client = self.account.shared_client();
-        let place = req.place_id;
-        let universe = req.universe_id;
-        std::thread::spawn(move || {
-            let result = (|| {
-                let session = {
-                    let g = client.as_ref().ok_or("sign in to teleport to other places")?;
-                    let g = g.lock().map_err(|_| "the session is busy".to_string())?;
-                    g.as_ref().ok_or("sign in to teleport to other places")?.session.downloader()
-                };
-                let api = rustudio_account::cloud::CloudApi::new(session, rustudio_account::Endpoints::default(), None);
-                let mut origin = api.resolve(place).map_err(|e| e.0)?;
-                if origin.universe_id != universe {
-                    return Err(format!("place {place} is in another experience"));
-                }
-                let (bytes, version) = api.download(place, None).map_err(|e| e.0)?;
-                origin.version = version;
-                let mut d = Document::from_place_bytes(&bytes, origin.name.clone())?;
-                d.cloud = Some(origin);
-                Ok(d)
-            })();
-            let _ = tx.send(result);
-        });
         rx
     }
 }
@@ -126,6 +100,5 @@ fn play_copy(d: &Document) -> Document {
     let mut c = Document::from_play_dom(d.dom.clone(), d.title.clone());
     c.kind = d.kind;
     c.path.clone_from(&d.path);
-    c.cloud.clone_from(&d.cloud);
     c
 }

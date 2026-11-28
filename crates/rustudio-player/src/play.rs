@@ -923,7 +923,6 @@ impl Game {
         // scratch experience (domains::data::local_mode_for).
         let universe = live_ids
             .map(|(u, _)| u)
-            .or_else(|| self.doc.cloud.as_ref().map(|o| o.universe_id))
             .unwrap_or(0);
         rustudio_engine::runtime::domains::data::PLAY_UNIVERSE
             .store(universe, std::sync::atomic::Ordering::Relaxed);
@@ -994,20 +993,6 @@ impl Game {
         }
         // A place opened from Roblox plays with its real ids, as in Studio
         // (an unpublished one keeps 0: runtime_ext's DataModel defaults).
-        if let Some(o) = server_doc.cloud.clone() {
-            let root = server_doc.dom.root_ref();
-            if let Some(i) = server_doc.dom.get_by_ref_mut(root) {
-                use rbx_dom_weak::{types::Enum, ustr};
-                i.properties.insert(ustr("PlaceId"), Variant::Int64(o.place_id as i64));
-                i.properties.insert(ustr("GameId"), Variant::Int64(o.universe_id as i64));
-                i.properties.insert(ustr("CreatorId"), Variant::Int64(o.creator_id as i64));
-                i.properties.insert(
-                    ustr("CreatorType"),
-                    Variant::Enum(Enum::from_u32(o.creator_type.enum_value())),
-                );
-                i.properties.insert(ustr("PlaceVersion"), Variant::Int32(o.version as i32));
-            }
-        }
         // Direct live joins have no REST CloudOrigin. Their session still
         // supplies the published identity required by game initialization.
         if let Some((universe, place)) = live_ids {

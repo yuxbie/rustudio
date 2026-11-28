@@ -1402,13 +1402,12 @@ impl crate::game::GameHost for PlayPlugins {
 /// Play's copies are "Game" (doc.rs clone_for_play). Not journaled: it is
 /// not part of the place.
 fn studio_place_name(doc: &mut Document) {
-    let want: std::borrow::Cow<'_, str> = match (&doc.path, &doc.cloud) {
+    let want: std::borrow::Cow<'_, str> = match (&doc.path, None::<()>) {
         // (a local file: its name without the extension; unmeasured)
         (Some(p), _) => p
             .file_stem()
             .map(|n| n.to_string_lossy())
             .unwrap_or(std::borrow::Cow::Borrowed("Place1")),
-        (None, Some(_)) => std::borrow::Cow::Borrowed(doc.title.as_str()),
         (None, None) => std::borrow::Cow::Borrowed("Place1"),
     };
     let root = doc.dom.root_ref();

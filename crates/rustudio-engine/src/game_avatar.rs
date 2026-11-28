@@ -130,22 +130,6 @@ pub fn rules(doc: &Document) -> GameAnimRules {
             }
         }
     }
-    if let Some(v) = doc.cloud.as_ref().and_then(|c| published(c.universe_id)) {
-        if v.get("allowCustomAnimations").and_then(|a| a.as_str()).is_some_and(|a| a.eq_ignore_ascii_case("false")) {
-            out.player_packs = false;
-        }
-        for o in v.get("universeAvatarAssetOverrides").and_then(|a| a.as_array()).into_iter().flatten() {
-            let choice = o.get("isPlayerChoice").and_then(|b| b.as_bool()).unwrap_or(true);
-            let Some(kind) = o.get("assetTypeID").and_then(|t| t.as_u64()).and_then(anim_kind) else {
-                continue;
-            };
-            if choice {
-                continue;
-            }
-            let id = o.get("assetID").and_then(|i| i.as_u64()).unwrap_or(0);
-            out.overrides.push((kind.to_string(), id));
-        }
-    }
     out
 }
 

@@ -859,7 +859,6 @@ impl Game {
         let mut doc = Document::from_play_dom(self.doc.dom.clone(), self.doc.title.clone());
         doc.kind = self.doc.kind;
         doc.path.clone_from(&self.doc.path);
-        doc.cloud.clone_from(&self.doc.cloud);
         let cam = self.cam.clone();
         let account = self.account.play_copy();
         let play_rig = self.play_rig;

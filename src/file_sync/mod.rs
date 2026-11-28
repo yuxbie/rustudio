@@ -366,11 +366,8 @@ impl Editor {
     /// What the open place is remembered by, and its name.
     pub(crate) fn file_sync_place_key(&self) -> Option<(String, String)> {
         if let Some(place) = self.live_team_create_place() {
-            let name = self.game.doc.cloud.as_ref().map(|c| c.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| format!("place {place}"));
+            let name = format!("place {place}");
             return Some((format!("place:{place}"), format!("{name} (live)")));
-        }
-        if let Some(c) = &self.game.doc.cloud {
-            return Some((format!("place:{}", c.place_id), if c.name.is_empty() { format!("place {}", c.place_id) } else { c.name.clone() }));
         }
         let p = self.game.doc.path.as_ref()?;
         let p = std::fs::canonicalize(p).unwrap_or_else(|_| p.clone());

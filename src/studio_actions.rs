@@ -84,9 +84,6 @@ impl Editor {
                 }
             }
             "save" | "save_as" => (edit, None),
-            "save_roblox" | "save_roblox_as" | "publish" | "publish_as" => {
-                (edit && self.game.doc.kind == rustudio_core::doc::DocKind::Place, None)
-            }
             "export_project" => (edit, None),
             "project_settings" => (edit && self.project.is_some(), None),
             "experience_settings" | "account" | "add_account" => (true, None),
@@ -390,19 +387,12 @@ impl Editor {
             return;
         }
         match a {
-            "live_collaborators" | "invite_collaborators" => self.cloud.live_collaborators_open=true,
             "new" => self.request(PendingAction::New),
             "close_place" => self.request(PendingAction::Close),
             "open" => self.request(PendingAction::Open(None)),
             "open_folder" => self.request(PendingAction::OpenFolder),
             "export_project" => self.open_export_dialog(),
             "project_settings" => self.open_settings_dialog(),
-            "open_roblox" => {
-                self.cloud.open = true;
-                let client = self.game.account.shared_client();
-                let tab = self.cloud.tab;
-                self.cloud.refresh(client, tab);
-            }
             "import_model" => self.insert_from_file(),
             "import_3d" => {
                 self.trigger_builtin_plugin_button("AssetImporter", Some("Mesh Importer"), Some("Import"));
@@ -415,29 +405,8 @@ impl Editor {
                 }
             }
             a if a.starts_with("character:") => self.character_action(&a["character:".len()..]),
-            // "Save to File": a place from Roblox goes to a file too (Ctrl+S
-            // saves it to Roblox).
-            "save" if self.game.doc.cloud.is_some() || self.live_team_create_ids().is_some() => match self.game.doc.path.clone() {
-                Some(p) => self.save_to(p),
-                None => self.save_as(),
-            },
             "save" => self.save(),
             "save_as" => self.save_as(),
-            "save_roblox" | "save_roblox_as" | "publish" | "publish_as" => {
-                use rustudio_account::VersionType;
-                let vt = match a {
-                    "publish" | "publish_as" => VersionType::Published,
-                    _ => VersionType::Saved,
-                };
-                let linked = self.game.doc.cloud.is_some() || self.live_team_create_ids().is_some();
-                if matches!(a, "save_roblox_as" | "publish_as") || !linked {
-                    self.open_roblox_destination(vt);
-                } else if self.game.doc.cloud.as_ref().is_some_and(|o| o.local_copy) {
-                    self.cloud.confirm_copy_save = Some(vt);
-                } else {
-                    self.save_cloud(vt, false);
-                }
-            }
             "account" => self.game.account.open = true,
             "add_account" => {
                 self.game.account.open = true;
@@ -802,22 +771,7 @@ impl Editor {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let dirty = if self.game.doc.dirty() { " •" } else { "" };
-                // A place from Roblox: its experience and creator, and
-                // whether Team Create is on (File > Experience Settings).
-                let cloud = match &self.game.doc.cloud {
-                    Some(o) => {
-                        let tc = match self.cloud.status.as_ref().filter(|(u, _)| *u == o.universe_id) {
-                            Some((_, s)) if s.enabled == Some(true) => " · Team Create on",
-                            _ => "",
-                        };
-                        format!(" @ {} ({}) v{}{tc}", o.experience, o.creator_label(), o.version)
-                    }
-                    None => String::new(),
-                };
-                let r = ui.label(RichText::new(format!("{}{dirty}{cloud} - rustudio", self.game.doc.title)).color(theme::TEXT_DIM));
-                if let Some((_, s)) = self.cloud.status.as_ref().filter(|_| self.game.doc.cloud.is_some()) {
-                    r.on_hover_text(s.describe());
-                }
+                ui.label(RichText::new(format!("{}{dirty} - rustudio", self.game.doc.title)).color(theme::TEXT_DIM));
             });
         });
         if let Some(a) = chosen {

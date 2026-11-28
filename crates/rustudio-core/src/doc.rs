@@ -184,9 +184,6 @@ pub struct Document {
     pub kind: DocKind,
     pub path: Option<PathBuf>,
     pub title: String,
-    /// The place on Roblox this document is (opened from Roblox, round 27):
-    /// Ctrl+S saves a new version there, Play reports its ids.
-    pub cloud: Option<rustudio_account::CloudOrigin>,
     undo: Vec<Command>,
     redo: Vec<Command>,
     /// Bumped on every change; the renderer and panels cache against it.
@@ -743,7 +740,6 @@ impl Document {
             kind,
             path,
             title,
-            cloud: None,
             undo: Vec::new(),
             redo: Vec::new(),
             revision: 1,
@@ -1087,7 +1083,6 @@ impl Document {
             dom.transfer_within(c, new_root);
         }
         let mut doc = Self::from_dom(dom, DocKind::Place, self.path.clone(), title);
-        doc.cloud = self.cloud.clone();
         doc
     }
 

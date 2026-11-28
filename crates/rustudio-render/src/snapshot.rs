@@ -94,7 +94,6 @@ impl SnapshotSource {
                 });
                 mirror.kind = displayed.kind;
                 mirror.path.clone_from(&displayed.path);
-                mirror.cloud.clone_from(&displayed.cloud);
                 Body::Replace(Box::new(mirror))
             }
         };

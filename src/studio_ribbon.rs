@@ -220,15 +220,6 @@ impl Editor {
                     self.game.account.adding = false;
                 }
                 top_icon(ui, "bell", theme::TEXT, false).on_hover_text("Notifications: not in rustudio yet");
-                let tc = match (&self.game.doc.cloud, &self.cloud.status) {
-                    (Some(o), Some((u, s))) if *u == o.universe_id => s.describe(),
-                    _ => "Open a Team Create place to see its live collaborators".into(),
-                };
-                if top_icon(ui, "users-group", theme::TEXT, false).on_hover_text(tc).clicked() {self.cloud.live_collaborators_open=true;}
-                top_icon(ui, "share", theme::TEXT, false).on_hover_text("Share: not in rustudio yet");
-                if ui.button("Collaborate").clicked() {self.cloud.live_collaborators_open=true;}
-                // (right to left: the MCP button sits left of Collaborate)
-                self.mcp_top_button(ui);
                 // (and File Sync left of MCP)
                 self.file_sync_top_button(ui);
             });
@@ -302,7 +293,7 @@ impl Editor {
                     let am_on = self.action_state("asset_manager").1 == Some(true);
                     self.rb(ui, "folders", "Assets", "asset_manager", am_on, a);
                     divider(ui);
-                    self.rb(ui, "settings", "Settings", "experience_settings", self.cloud.settings_open, a);
+                    self.rb(ui, "settings", "Settings", "experience_settings", self.game_settings.open, a);
                 }
                 RibbonTab::Model => {
                     self.ribbon_tools(ui, a);

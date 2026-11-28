@@ -117,10 +117,6 @@ impl Editor {
         let clear_output = teleport.is_none()
             && self.harness.plain()
             && rustudio_core::rustudio_settings::studio_flag("Studio", "Clear Output On Start", true);
-        if let Some(place) = teleport {
-            // Asset delivery answers for the place being played.
-            rustudio_account::session::set_place_context(place);
-        }
         let live_ids = self.live_team_create_ids();
         self.game.keep_game_settings = self.harness.keeps_game_settings();
         // Deterministic editor self-tests inspect intermediate VM state.
@@ -170,9 +166,6 @@ impl Editor {
 
     /// After a teleported session: asset delivery answers for the open place again.
     fn restore_place_context(&self) {
-        if let Some(o) = self.game.doc.cloud.as_ref() {
-            rustudio_account::session::set_place_context(o.place_id);
-        }
     }
 
     /// A play-testing teleport whose destination is ready: this session

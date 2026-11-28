@@ -35,12 +35,7 @@ fn safe_name(s: &str) -> String {
 
 impl Editor {
     pub fn open_export_dialog(&mut self) {
-        let name = self.game
-            .doc
-            .cloud
-            .as_ref()
-            .map(|c| if c.experience.is_empty() { c.name.clone() } else { c.experience.clone() })
-            .or_else(|| self.game.doc.path.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().into_owned()))
+        let name = self.game.doc.path.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().into_owned()))
             .unwrap_or_else(|| "game".into());
         let parent = self.game
             .doc
@@ -166,10 +161,6 @@ impl Editor {
             let dir = PathBuf::from(&d.parent).join(safe_name(&d.opts.name));
             let mut opts = d.opts.clone();
             opts.name = safe_name(&opts.name);
-            if let Some(c) = &self.game.doc.cloud {
-                opts.place_id = Some(c.place_id);
-                opts.game_id = Some(c.universe_id);
-            }
             match crate::project_export::export(&self.game.doc, &dir, &opts) {
                 Ok(rep) => {
                     self.info(format!(
