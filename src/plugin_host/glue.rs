@@ -59,15 +59,9 @@ impl Editor {
             self.plugins.sync_native_builtins(self.builtin_tools, Some(&mut ctx));
         }
         self.apply_native_plugin_requests(None, reqs);
-        if !self.native_tool_loaded(builtin_suite::TOOLBOX_ID) {
-            self.ui.panel_requests.push((Tab::Toolbox, Some(false)));
-        }
         if !self.native_tool_loaded(builtin_suite::TERRAIN_EDITOR_ID) {
             self.terrain_ed.tool = None;
             self.ui.panel_requests.push((Tab::TerrainEditor, Some(false)));
-        }
-        if !self.native_tool_loaded(builtin_suite::ASSET_MANAGER_ID) {
-            self.ui.panel_requests.push((Tab::AssetManager, Some(false)));
         }
         if !self.native_tool_loaded(builtin_suite::RIG_BUILDER_ID) {
             self.chars.open = false;

@@ -668,13 +668,7 @@ impl Editor {
             // The parts of the ViewportFrames the GUI drew last frame
             // (plus Toolbox detail previews, plugin widgets, and pending
             // ViewportFrame:CaptureSnapshotAsync requests).
-            self.toolbox_vf = if self.native_tool_loaded(crate::plugin_host::builtin_suite::TOOLBOX_ID) {
-                self.toolbox.preview.frames(&mut self.game.doc)
-            } else {
-                Default::default()
-            };
             let mut roots = self.game.gui.viewport_frames().clone();
-            roots.extend(self.toolbox_vf.keys().copied());
             self.plugin_ui.collect_viewport_frames(&mut roots);
             for &(_, vf) in &vf_snaps {
                 roots.insert(vf);
@@ -759,7 +753,7 @@ impl Editor {
             false
         };
         {
-            let mut extra = self.toolbox_vf.clone();
+            let mut extra = Default::default();
             self.plugin_ui.collect_vf_requests(&self.game.doc, &mut extra);
             for &(_, vf) in &vf_snaps {
                 let laid = self.game.gui.vf_size_of(vf).or_else(|| self.plugin_ui.vf_size_of(vf));
@@ -770,7 +764,6 @@ impl Editor {
             }
             self.game.render_viewport_frames(&extra);
             if let (Some(r), Some(rs)) = (self.game.renderer.as_ref(), self.game.render_state.as_ref()) {
-                self.toolbox.preview.set_texture(|vf| r.vf_texture(vf));
                 self.plugin_ui.set_vf_textures(|vf| r.vf_texture(vf));
                 for &(snap_id, vf) in &vf_snaps {
                     if !extra.contains_key(&vf) {
@@ -1111,12 +1104,6 @@ impl Editor {
             let _s = rustudio_core::bench::scope("vp_view_selector");
             self.draw_viewport_hud(ui, rect);
             self.draw_drag_hotkeys(&painter, rect);
-        }
-        // A Toolbox card dragged here: preview and drop (src/toolbox/glue.rs).
-        if !driving
-            && self.native_tool_loaded(crate::plugin_host::builtin_suite::TOOLBOX_ID)
-        {
-            self.toolbox_viewport_drop(ui, rect, &resp);
         }
     }
 

@@ -83,8 +83,6 @@ impl Tab {
             Tab::Output => "Output",
             Tab::AvatarSettings => "Avatar Settings",
             Tab::TerrainEditor => "Terrain Editor",
-            Tab::Toolbox => "Toolbox",
-            Tab::AssetManager => "Asset Manager",
             Tab::FileSync => "File Sync",
             Tab::ControllerEmulator => "Controller Emulator",
             Tab::Profiler => "MicroProfiler",
@@ -305,6 +303,7 @@ pub struct Editor {
     pub start: crate::start_page::StartPage,
     /// File > Experience Settings (src/game_settings_ui.rs).
     pub game_settings: crate::game_settings_ui::GameSettingsState,
+    pub cloud: crate::cloud_ui::CloudUi,
     /// Requests switching to the main viewport tab.
     pub switch_to_viewport: bool,
     /// In-flight yielding Command Bar evaluations `(play_side, eval_id)`.
@@ -357,18 +356,13 @@ pub fn default_dock_for(choices: rustudio_core::rustudio_settings::BuiltinToolCh
     for t in [Tab::Explorer, Tab::Properties, Tab::Output] {
         crate::panels::place(&mut dock, t, &none);
     }
-    if choices.use_native(rustudio_core::rustudio_settings::BuiltinTool::Toolbox) {
-        crate::panels::place(&mut dock, Tab::Toolbox, &none);
-    }
     dock
 }
 
 fn native_tab_enabled(tab: Tab, ed: &Editor) -> bool {
     use crate::plugin_host::builtin_suite;
     match tab {
-        Tab::Toolbox => ed.native_tool_loaded(builtin_suite::TOOLBOX_ID),
         Tab::TerrainEditor => ed.native_tool_loaded(builtin_suite::TERRAIN_EDITOR_ID),
-        Tab::AssetManager => ed.native_tool_loaded(builtin_suite::ASSET_MANAGER_ID),
         _ => true,
     }
 }
@@ -378,7 +372,7 @@ fn strip_disabled_native_tabs(
     panels: &mut crate::panels::Panels,
     ed: &Editor,
 ) {
-    for tab in [Tab::Toolbox, Tab::TerrainEditor, Tab::AssetManager] {
+    for tab in [Tab::TerrainEditor] {
         if !native_tab_enabled(tab, ed) {
             panels.take(dock, &tab);
         }
@@ -485,6 +479,7 @@ impl RustudioApp {
             pending_user_shot: None,
             start: Default::default(),
             game_settings: Default::default(),
+            cloud: crate::cloud_ui::CloudUi::new(),
             switch_to_viewport: false,
             command_evals: Vec::new(),
             command_eval_seq: 0,
@@ -911,10 +906,7 @@ impl Editor {
                 Ok(()) => self.system(format!("Saved to '{}'", path.display())),
                 Err(e) => self.error(format!("Save failed: {e}")),
             },
-            Purpose::SaveLocalPlugin(sel) => {
-                self.game.doc.selection = sel;
-                self.save_local_plugin_to(path);
-            }
+            Purpose::SaveLocalPlugin(_) => {}
             Purpose::TerrainImage { height } => self.load_import_image(path, height),
             Purpose::NativePlugin { plugin_id, tag } => {
                 self.native_plugin_handle_file(&plugin_id, &tag, path)
@@ -2368,7 +2360,7 @@ impl RustudioApp {
             for t in popped {
                 if self.dock.find_tab(&t).is_none()
                     && native_tab_enabled(t, &self.ed)
-                    && !matches!(t, Tab::AvatarSettings | Tab::TerrainEditor | Tab::Toolbox | Tab::AssetManager | Tab::FileSync | Tab::ControllerEmulator)
+                    && !matches!(t, Tab::AvatarSettings | Tab::TerrainEditor | Tab::FileSync | Tab::ControllerEmulator)
                 {
                     crate::panels::place(&mut self.dock, t, &self.panels.homes);
                 }
@@ -2475,28 +2467,6 @@ impl RustudioApp {
         // (src/panels.rs, never over the 3D view), and which panels are
         // open (their checkmarks next frame).
         use crate::panels::Location;
-        // `toolbox:ui:width:<px>` (Toolbox layout checks): the side-by-side
-        // split holding the Toolbox gives it that width.
-        if let Some(px) = self.ed.toolbox.ui.want_width.take() {
-            // The split changes after this frame's draw: a layout report
-            // waits for the next one (src/toolbox/glue.rs).
-            self.ed.toolbox.ui.action_seq += 1;
-            if let Some(path) = self.dock.find_tab(&Tab::Toolbox) {
-                let mut node = path.node;
-                let tree = &mut self.dock[path.surface];
-                while let Some(parent) = node.parent() {
-                    if let egui_dock::Node::Horizontal(sp) = &mut tree[parent] {
-                        let w = sp.rect.width();
-                        if w > px {
-                            let f = (px / w).clamp(0.05, 0.95);
-                            sp.fraction = if node.is_left() { f } else { 1.0 - f };
-                        }
-                        break;
-                    }
-                    node = parent;
-                }
-            }
-        }
         if let Some(on) = rustudio_engine::gui::share().microprofiler_req.take() {
             self.ed.ui.panel_requests.push((Tab::Profiler, Some(on)));
         }
@@ -2569,8 +2539,6 @@ impl RustudioApp {
             (Tab::Output, "Output"),
             (Tab::AvatarSettings, "Avatar Settings"),
             (Tab::TerrainEditor, "Terrain Editor"),
-            (Tab::Toolbox, "Toolbox"),
-            (Tab::AssetManager, "Asset Manager"),
             (Tab::FileSync, "File Sync"),
             (Tab::ControllerEmulator, "Controller Emulator"),
             (Tab::Profiler, "MicroProfiler"),
@@ -2700,10 +2668,7 @@ impl RustudioApp {
                 ed.run_action(&a);
                 continue;
             }
-            // The Toolbox's deep links work without the panel (headless checks).
-            if a.starts_with("toolbox:") {
-                ed.toolbox_action(&a);
-            } else if a.starts_with("device") {
+            if a.starts_with("device") {
                 // (the Device Simulator lives in the view: no panel needed)
                 ed.run_action(&a);
             } else {
@@ -2736,7 +2701,6 @@ impl Editor {
         let extras = self.harness.run.result.as_ref().map(|_| [
             ("plugins", self.plugins.result_json()),
             ("plugin_toolbars", self.plugin_ui_json()),
-            ("toolbox", self.toolbox.result_json()),
         ]);
         self.harness.run.finish_run(&self.game, ctx, reason, extras.into_iter().flatten());
     }

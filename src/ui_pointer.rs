@@ -66,18 +66,6 @@ impl Editor {
                     }
                 }
             }
-            "card" => {
-                let cards = &self.toolbox.ui.card_rects;
-                let found = match rest.strip_prefix('#') {
-                    Some(n) => cards.get(n.parse::<usize>().map_err(|_| "bad #N")?),
-                    None => {
-                        let id: u64 = rest.parse().map_err(|_| "bad asset id")?;
-                        cards.iter().find(|(c, _)| *c == id)
-                    }
-                };
-                found.ok_or("card not drawn")?.1.center()
-            }
-            "ask" => self.toolbox.ui.ask_buttons.iter().find(|(l, _)| l == rest).ok_or("no such dialog button")?.1.center(),
             "widget" => {
                 let (who, at) = rest.rsplit_once(':').ok_or("want PLUGIN/WIDGET:X,Y")?;
                 let rect = self.plugin_widget_rect(who).ok_or("widget not drawn")?;

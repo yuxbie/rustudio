@@ -50,8 +50,6 @@ impl SavedTab {
             Tab::Output => SavedTab::Output,
             Tab::AvatarSettings => SavedTab::AvatarSettings,
             Tab::TerrainEditor => SavedTab::TerrainEditor,
-            Tab::Toolbox => SavedTab::Toolbox,
-            Tab::AssetManager => SavedTab::AssetManager,
             Tab::FileSync => SavedTab::FileSync,
             Tab::Profiler => SavedTab::Profiler,
             // (the Controller Emulator starts closed: the controller is off)
@@ -70,8 +68,8 @@ impl SavedTab {
             SavedTab::AvatarSettings => Tab::AvatarSettings,
             SavedTab::TerrainEditor => Tab::TerrainEditor,
             SavedTab::AnimationEditor => return None,
-            SavedTab::Toolbox => Tab::Toolbox,
-            SavedTab::AssetManager => Tab::AssetManager,
+            SavedTab::Toolbox => return None,
+            SavedTab::AssetManager => return None,
             SavedTab::FileSync => Tab::FileSync,
             SavedTab::Profiler => Tab::Profiler,
         })
@@ -161,9 +159,6 @@ impl Harness {
             && self.run.input.actions.is_empty()
             && self.run.shots.is_empty()
             && !self.run.start_play
-            && self.open_roblox.is_none()
-            && self.roblox_picker.is_none()
-            && !self.roblox_settings
             && self.run.result.is_none()
             && !self.run.fail_on_error
             && self.run.end_after.is_none()

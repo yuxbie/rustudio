@@ -189,8 +189,6 @@ impl Tab {
             Tab::Output => "output",
             Tab::AvatarSettings => "avatar_settings",
             Tab::TerrainEditor => "terrain_editor",
-            Tab::Toolbox => "toolbox",
-            Tab::AssetManager => "asset_manager",
             Tab::FileSync => "file_sync",
             Tab::ControllerEmulator => "controller_emulator",
             Tab::Profiler => "microprofiler",

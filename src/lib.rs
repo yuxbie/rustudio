@@ -19,7 +19,7 @@
 
 pub mod anim_editor;
 pub mod command_bar;
-pub mod asset_manager;
+pub mod cloud_ui;
 pub mod ui_pointer;
 pub mod update;
 pub mod char_builder;
