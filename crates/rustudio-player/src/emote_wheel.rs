@@ -77,23 +77,6 @@ impl Game {
                 items.push((n as u32 + 1, label, name.to_string(), None));
             }
         }
-        let want: Vec<u64> = items.iter().filter_map(|i| i.3).filter(|id| !w.asked.contains(id)).collect();
-        if !want.is_empty() {
-            w.asked.extend(want.iter().copied());
-            let tx = w.tx.clone();
-            std::thread::spawn(move || {
-                let got = rustudio_core::offline::characters::thumbnails(rustudio_core::offline::characters::Thumb::Asset, &want)
-                    .unwrap_or_default();
-                for (id, bytes) in got {
-                    if let Ok(img) = image::load_from_memory(&bytes) {
-                        let img = img.thumbnail(150, 150).to_rgba8();
-                        let size = [img.width() as usize, img.height() as usize];
-                        let _ = tx.send((id, egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw())));
-                    }
-                }
-            });
-        }
-
         let center = rect.center();
         let radius = (rect.height().min(rect.width()) * 0.32).clamp(120.0, 220.0);
         let cell = (radius * 0.52).min(110.0);

@@ -42,11 +42,6 @@ pub struct GameAnimRules {
     pub clips: Vec<(&'static str, Vec<u64>)>,
 }
 
-fn web_cache() -> &'static Mutex<HashMap<u64, Option<serde_json::Value>>> {
-    static C: OnceLock<Mutex<HashMap<u64, Option<serde_json::Value>>>> = OnceLock::new();
-    C.get_or_init(Default::default)
-}
-
 fn package_cache() -> &'static Mutex<HashMap<u64, Option<Vec<u8>>>> {
     static C: OnceLock<Mutex<HashMap<u64, Option<Vec<u8>>>>> = OnceLock::new();
     C.get_or_init(Default::default)
@@ -54,12 +49,8 @@ fn package_cache() -> &'static Mutex<HashMap<u64, Option<Vec<u8>>>> {
 
 /// The published experience's rules (cached per universe for the run).
 fn published(universe: u64) -> Option<serde_json::Value> {
-    if let Some(v) = web_cache().lock().ok()?.get(&universe) {
-        return v.clone();
-    }
-    let v = rustudio_core::offline::characters::game_start_info(universe).ok();
-    web_cache().lock().ok()?.insert(universe, v.clone());
-    v
+    let _ = universe;
+    None
 }
 
 fn int(doc: &Document, r: rbx_dom_weak::types::Ref, k: &str) -> i64 {
@@ -142,7 +133,6 @@ pub fn package(client: Option<&SharedClient>, id: u64) -> Option<Vec<u8>> {
         let guard = c.lock().ok()?;
         guard.as_ref()?.download_asset(id, None).ok()
     });
-    let bytes = bytes.or_else(|| rustudio_core::offline::public_asset(id).ok());
     package_cache().lock().ok()?.insert(id, bytes.clone());
     bytes
 }

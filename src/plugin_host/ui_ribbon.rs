@@ -202,22 +202,8 @@ impl IconCache {
 /// API, other http(s) URLs fetched directly. A Decal's model leads to its
 /// Texture.
 fn load_icon(id: &str) -> Result<egui::ColorImage, String> {
-    let bytes: Vec<u8> = if let Some(q) = id.strip_prefix("rbxthumb://") {
-        let field = |k: &str| {
-            q.split('&').find_map(|kv| kv.split_once('=').filter(|(a, _)| a.eq_ignore_ascii_case(k)).map(|(_, v)| v.to_string()))
-        };
-        let tid: u64 = field("id").and_then(|v| v.parse().ok()).ok_or("rbxthumb without an id")?;
-        let kind = match field("type").unwrap_or_default().as_str() {
-            "AvatarHeadShot" | "Avatar" | "AvatarBust" => rustudio_core::offline::characters::Thumb::User,
-            "Outfit" => rustudio_core::offline::characters::Thumb::Outfit,
-            _ => rustudio_core::offline::characters::Thumb::Asset,
-        };
-        rustudio_core::offline::characters::thumbnails(kind, &[tid])
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .next()
-            .map(|(_, b)| b)
-            .ok_or("thumbnail not ready")?
+    let bytes: Vec<u8> = if id.starts_with("rbxthumb://") {
+        return Err("thumbnails are not available".into());
     } else if (id.starts_with("http://") || id.starts_with("https://")) && rustudio_core::assets::asset_ref(id).is_none() {
         let mut resp = ureq::get(id).call().map_err(|e| e.to_string())?;
         resp.body_mut().with_config().limit(8 << 20).read_to_vec().map_err(|e| e.to_string())?
