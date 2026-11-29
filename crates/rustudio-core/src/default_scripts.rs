@@ -572,6 +572,62 @@ fn insert_builtin_character_scripts(doc: &mut Document, character: Ref) -> Vec<&
     added
 }
 
+/// What a new place starts with: the character, camera and controls come
+/// from the kit, and the author can edit or delete any of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StarterKit {
+    /// Built-in third-person character, camera and controls.
+    #[default]
+    ThirdPerson,
+    /// No character and no camera or controls scripts.
+    Empty,
+}
+
+impl StarterKit {
+    pub const ALL: [StarterKit; 2] = [StarterKit::ThirdPerson, StarterKit::Empty];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            StarterKit::ThirdPerson => "Third-Person",
+            StarterKit::Empty => "Empty (no character)",
+        }
+    }
+}
+
+fn ensure_child(doc: &mut Document, parent: Ref, class: &str) -> Ref {
+    match doc.find_child(parent, class) {
+        Some(r) => r,
+        None => doc.dom.insert(parent, InstanceBuilder::new(class).with_name(class)),
+    }
+}
+
+/// Writes a kit's scripts into a new place so they are saved with it.
+/// Empty leaves a `RustudioControls` folder, which tells Play that this
+/// place chose to have no built-in controls.
+pub fn apply_starter_kit(doc: &mut Document, kit: StarterKit) {
+    let root = doc.dom.root_ref();
+    let sp = ensure_child(doc, root, "StarterPlayer");
+    let sps = ensure_child(doc, sp, "StarterPlayerScripts");
+    match kit {
+        StarterKit::ThirdPerson => {
+            let r = doc.dom.insert(sps, script("LocalScript", "RustudioControls", BUILTIN_CONTROLS.to_string()));
+            doc.mark_tree(r);
+            let scs = ensure_child(doc, sp, "StarterCharacterScripts");
+            for (class, name, source) in [("Script", "Health", BUILTIN_HEALTH), ("LocalScript", "Animate", BUILTIN_ANIMATE)] {
+                let r = doc.dom.insert(scs, script(class, name, source.to_string()));
+                doc.mark_tree(r);
+            }
+        }
+        StarterKit::Empty => {
+            let players = ensure_child(doc, root, "Players");
+            if let Some(i) = doc.dom.get_by_ref_mut(players) {
+                i.properties.insert(rbx_dom_weak::ustr("CharacterAutoLoads"), Variant::Bool(false));
+            }
+            doc.dom.insert(sps, InstanceBuilder::new("Folder").with_name("RustudioControls"));
+        }
+    }
+}
+
 /// Adds Health and Animate to a new character (after StarterCharacterScripts
 /// were copied in, so a place's own Health / Animate stays). Returns the names added.
 pub fn insert_character_scripts(
@@ -609,6 +665,27 @@ pub fn insert_character_scripts(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn starter_kits_write_their_scripts_into_the_place() {
+        let mut d = Document::empty();
+        apply_starter_kit(&mut d, StarterKit::ThirdPerson);
+        let root = d.dom.root_ref();
+        let sp = d.find_child(root, "StarterPlayer").unwrap();
+        let sps = d.find_child(sp, "StarterPlayerScripts").unwrap();
+        let scs = d.find_child(sp, "StarterCharacterScripts").unwrap();
+        assert!(child_named(&d, sps, "RustudioControls").is_some());
+        assert!(child_named(&d, scs, "Animate").is_some() && child_named(&d, scs, "Health").is_some());
+
+        let mut e = Document::empty();
+        apply_starter_kit(&mut e, StarterKit::Empty);
+        let root = e.dom.root_ref();
+        let players = e.find_child(root, "Players").unwrap();
+        assert_eq!(e.prop(players, "CharacterAutoLoads"), Some(Variant::Bool(false)));
+        let sp = e.find_child(root, "StarterPlayer").unwrap();
+        let sps = e.find_child(sp, "StarterPlayerScripts").unwrap();
+        assert!(child_named(&e, sps, "RustudioControls").is_some());
+    }
+
     use super::*;
 
     /// A place whose Workspace.PlayerScriptsUseInputActionSystem is `state`

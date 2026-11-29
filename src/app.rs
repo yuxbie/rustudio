@@ -300,6 +300,8 @@ pub struct Editor {
     pub pending_user_shot: Option<PathBuf>,
     /// The Start Page (src/start_page.rs): shown when nothing is open.
     pub start: crate::start_page::StartPage,
+    /// The Starter Kit the next New Place gets.
+    pub new_kit: rustudio_core::default_scripts::StarterKit,
     /// File > Experience Settings (src/game_settings_ui.rs).
     pub game_settings: crate::game_settings_ui::GameSettingsState,
     /// Requests switching to the main viewport tab.
@@ -473,6 +475,7 @@ impl RustudioApp {
             ui: crate::studio_ui::UiState::default(),
             pending_user_shot: None,
             start: Default::default(),
+            new_kit: Default::default(),
             game_settings: Default::default(),
             switch_to_viewport: false,
             command_evals: Vec::new(),
@@ -908,8 +911,11 @@ impl Editor {
     /// (start_page/templates.rs), its editor camera at the template's saved
     /// Camera.
     pub fn new_place(&mut self) {
-        self.set_document(crate::start_page::templates::baseplate());
-        self.info("New place created");
+        let kit = std::mem::take(&mut self.new_kit);
+        let mut doc = crate::start_page::templates::baseplate();
+        rustudio_core::default_scripts::apply_starter_kit(&mut doc, kit);
+        self.set_document(doc);
+        self.info(format!("New place created ({})", kit.label()));
     }
 
     pub fn open_dialog(&mut self) {

@@ -19,6 +19,7 @@ pub struct StartPage {
 
 enum Do {
     New,
+    NewKit(rustudio_core::default_scripts::StarterKit),
     OpenFile(Option<PathBuf>),
     OpenFolder,
     ForgetFile(PathBuf),
@@ -75,6 +76,11 @@ impl Editor {
                 if ui.add(egui::Button::new("+  New Place").fill(theme::ACCENT)).clicked() {
                     todo.push(Do::New);
                 }
+                for kit in rustudio_core::default_scripts::StarterKit::ALL {
+                    if ui.button(kit.label()).on_hover_text("New place with this Starter Kit").clicked() {
+                        todo.push(Do::NewKit(kit));
+                    }
+                }
                 if ui.button("Open File…").clicked() {
                     todo.push(Do::OpenFile(None));
                 }
@@ -108,6 +114,10 @@ impl Editor {
         for t in todo {
             match t {
                 Do::New => self.request(PendingAction::New),
+                Do::NewKit(kit) => {
+                    self.new_kit = kit;
+                    self.request(PendingAction::New);
+                }
                 Do::OpenFile(p) => self.request(PendingAction::Open(p)),
                 Do::OpenFolder => self.request(PendingAction::OpenFolder),
                 Do::ForgetFile(p) => {
