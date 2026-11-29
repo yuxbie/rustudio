@@ -492,7 +492,7 @@ impl Editor {
             }
         } else {
             let tip = match action {
-                "toolbox" | "terrain_editor" | "character" | "material" | "tool_select" | "tool_move" | "tool_scale" | "tool_rotate"
+                "terrain_editor" | "character" | "material" | "tool_select" | "tool_move" | "tool_scale" | "tool_rotate"
                     if self.builtin_tools.plugins_enabled =>
                 {
                     format!("{label}: Roblox's built-in plugin is unavailable")

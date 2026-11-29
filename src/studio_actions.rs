@@ -110,10 +110,6 @@ impl Editor {
             a if a.starts_with("device:") || a.starts_with("device_form:") => (self.device_sim.shown || edit, None),
             a if a.starts_with("device_") => (self.device_sim.shown, None),
             "microprofiler" => (true, open("MicroProfiler")),
-            a if a.starts_with("toolbox:") => (
-                self.native_tool_loaded(crate::plugin_host::builtin_suite::TOOLBOX_ID),
-                None,
-            ),
             "character" => {
                 if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::RigBuilder) {
                     self.promoted_button_state("RigGenerator")

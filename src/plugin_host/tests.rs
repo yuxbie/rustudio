@@ -1572,16 +1572,14 @@ fn all_nine_rust_builtin_suite_plugins_register_toggle_and_coordinate_with_choic
     let expected = [
         crate::anim_editor::host::PLUGIN_ID,
         crate::command_bar::PLUGIN_ID,
-        builtin_suite::TOOLBOX_ID,
         builtin_suite::TERRAIN_EDITOR_ID,
-        builtin_suite::ASSET_MANAGER_ID,
         builtin_suite::RIG_BUILDER_ID,
         builtin_suite::VIEW_SELECTOR_ID,
         builtin_suite::MATERIAL_PICKER_ID,
         builtin_suite::DRAGGERS_ID,
     ];
     let registered: Vec<&str> = host.native().registered().map(|m| m.id).collect();
-    assert_eq!(registered.len(), expected.len(), "expected all 9 native Rust suite plugins");
+    assert_eq!(registered.len(), expected.len(), "expected all 7 native Rust suite plugins");
     for id in expected {
         assert!(host.native().has_factory(id), "missing factory for {id}");
     }
@@ -1603,8 +1601,8 @@ fn all_nine_rust_builtin_suite_plugins_register_toggle_and_coordinate_with_choic
         assert!(host.native().is_loaded(id), "{id} should reload when re-enabled");
     }
 
-    // Switching all Roblox-backed BuiltinTools to Roblox unloads the 7
-    // duplicated native Rust tools while keeping Command Bar & Asset Manager.
+    // Switching all Roblox-backed BuiltinTools to Roblox unloads the
+    // duplicated native Rust tools while keeping Command Bar.
     let all_roblox = BuiltinToolChoices {
         plugins_enabled: true,
         toolbox: ToolImpl::Roblox,
@@ -1618,7 +1616,6 @@ fn all_nine_rust_builtin_suite_plugins_register_toggle_and_coordinate_with_choic
     host.sync_native_builtins(all_roblox, None);
     for id in [
         crate::anim_editor::host::PLUGIN_ID,
-        builtin_suite::TOOLBOX_ID,
         builtin_suite::TERRAIN_EDITOR_ID,
         builtin_suite::RIG_BUILDER_ID,
         builtin_suite::VIEW_SELECTOR_ID,
@@ -1628,7 +1625,6 @@ fn all_nine_rust_builtin_suite_plugins_register_toggle_and_coordinate_with_choic
         assert!(!host.native().is_loaded(id), "{id} should unload when switched to Roblox");
     }
     assert!(host.native().is_loaded(crate::command_bar::PLUGIN_ID));
-    assert!(host.native().is_loaded(builtin_suite::ASSET_MANAGER_ID));
 }
 
 #[test]

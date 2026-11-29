@@ -106,8 +106,7 @@ pub const PLACEMENTS: &[Placement] = &[
     row("path_editor", "Path2D Editor", Right, &[], 0.24),
     row("event_emulator", "Event Emulator", Right, &[], 0.24),
     // Left.
-    row("toolbox", "Toolbox", Left, &[], 0.2),
-    row("terrain_editor", "Terrain Editor", Left, &[TabWith("toolbox")], 0.29),
+    row("terrain_editor", "Terrain Editor", Left, &[], 0.2),
     row("find_in_place", "Find in Place", Left, &[], 0.2),
     row("align", "Align", Left, &[], 0.18),
     row("insert_object", "Insert Object", Left, &[], 0.18),
@@ -124,7 +123,6 @@ pub const PLACEMENTS: &[Placement] = &[
     row("output", "Output", Bottom, &[], 0.24),
     row("avatar_settings", "Avatar Settings", Bottom, &[TabWith("output")], 0.24),
     // Shipped default Bottom (the survey's own Studio had moved it left).
-    row("asset_manager", "Asset Manager", Bottom, &[TabWith("output")], 0.24),
     row("script_analysis", "Script Analysis", Bottom, &[TabWith("output")], 0.22),
     row("breakpoints", "Breakpoints", Bottom, &[TabWith("watch"), TabWith("call_stack")], 0.22),
     row("watch", "Watch", Bottom, &[TabWith("breakpoints"), TabWith("call_stack")], 0.22),
@@ -150,7 +148,7 @@ pub const PLACEMENTS: &[Placement] = &[
 /// panes, Float in its own window. Further widgets with the same state tab
 /// with the first (`place`).
 pub fn plugin_placement(key: &'static str, state: &str) -> Placement {
-    const LEFT: &[Near] = &[Below("terrain_editor", 0.62), Below("toolbox", 0.62)];
+    const LEFT: &[Near] = &[Below("terrain_editor", 0.62)];
     const RIGHT: &[Near] = &[Below("properties", 0.55)];
     match state {
         "Left" => row(key, "Plugin", Left, LEFT, 0.15),

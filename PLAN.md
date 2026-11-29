@@ -51,7 +51,7 @@ Legend: [x] done, [ ] todo, (S/M/L) rough size. "Done when" is the acceptance te
 - [ ] (M) Real Game Settings pages for our engine (World physics, Players, Rendering, Network, Data, Publishing)
 Done when: no `cloud`, `toolbox`, `plugin_store`, `team_create` identifiers remain in `src/`.
 - [x] Toolbox and Assets ribbon buttons and their action states removed
-- [ ] (M) Roblox built-in plugin suite: `plugin_host/builtin_suite.rs`, `builtin_lazy.rs`, `BuiltinTool` choices and Toolbox/Asset Manager panel rows (`panels.rs`, `layout_store.rs`) still exist; remove together with the `builtin_*.rbxm` loading
+- [ ] (M) Roblox built-in plugin suite: native Toolbox/Asset Manager entries and panel rows are gone; still to remove: `BuiltinTool::Toolbox` + settings row, the "Toolbox" lazy manifest in `builtin_lazy.rs`, `builtin_*.rbxm` loading and the related tests
 
 ## Phase 2: engine domains (crates/rustudio-engine)
 - [x] `web_social*` (Marketplace, Social, Teleport, Group, Moderation, Ads) replaced by a no-op stub
