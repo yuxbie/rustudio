@@ -32,7 +32,7 @@ pub enum PromptKind {
     Export { selection: bool },
     /// Plugin:SaveSelectedToRoblox: Studio's Asset Configuration window
     /// (Title = the first selected instance's name, Description, Save /
-    /// Cancel). Save uploads the selection as a Model (`model_upload`).
+    /// Cancel). Save uploads nothing (no online service).
     SaveToRoblox { name: String },
 }
 
@@ -176,17 +176,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn save_to_roblox_builds_a_model_upload() {
-        let (m, url, req) = model_upload("My Model", "desc", 42);
-        assert_eq!(m, "POST");
-        assert_eq!(url, "https://apis.roblox.com/assets/user-auth/v1/assets");
-        assert_eq!(req["assetType"], "Model");
-        assert_eq!(req["displayName"], "My Model");
-        assert_eq!(req["creationContext"]["creator"]["userId"], "42");
-        assert_eq!(req["creationContext"]["expectedPrice"], 0);
-    }
-
-    #[test]
     fn prompts_answer_in_order() {
         let a = open(PromptKind::ExistingAssetId { asset_type: "Animation".into() });
         let b = open(PromptKind::ImportFile { filters: vec![], multi: false });
@@ -223,22 +212,6 @@ static URLS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 pub fn open_url_later(url: String) {
     URLS.lock().unwrap_or_else(|e| e.into_inner()).push(url);
-}
-
-/// The upload SaveSelectedToRoblox's Save makes (the Toolbox's asset upload
-/// over the session, as Publish as Plugin's, with assetType Model): the
-/// method, URL and `request` JSON. Kept off sale (expectedPrice 0).
-pub fn model_upload(title: &str, description: &str, user_id: u64) -> (&'static str, String, serde_json::Value) {
-    (
-        "POST",
-        String::new(),
-        serde_json::json!({
-            "assetType": "Model",
-            "displayName": title,
-            "description": description,
-            "creationContext": {"creator": {"userId": user_id.to_string()}, "expectedPrice": 0},
-        }),
-    )
 }
 
 /// The Asset Configuration windows: Save uploads the selection on a worker
