@@ -26,7 +26,6 @@
 //! the same through the MCP tools file_sync_status / _diff / _attach /
 //! _apply / _detach.
 
-mod agent;
 pub mod diff;
 pub mod plan;
 pub mod settings;
@@ -43,7 +42,7 @@ use crate::app::Editor;
 use crate::project::{FileKind, Origin, Snap};
 use crate::project_sync::ProjectState;
 use plan::{Opts, Scope};
-use settings::{FileSyncSettings, Initial, LogLevel, Prompts};
+use settings::{FileSyncSettings, Initial, LogLevel};
 
 /// Log entries kept.
 const LOG_KEEP: usize = 500;
@@ -246,12 +245,6 @@ impl FileSync {
         }
         id
     }
-
-    fn set_status(&mut self, id: u64, status: impl Into<String>, ok: Option<bool>) {
-        if let Some(e) = self.log.iter_mut().rev().find(|e| e.id == id) {
-            e.status = Some(status.into());
-            e.ok = ok;
-        }
     }
 }
 
