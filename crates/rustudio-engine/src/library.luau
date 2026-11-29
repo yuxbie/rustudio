@@ -760,7 +760,7 @@ end
 -- through it: "attempt to index nil with 'GetNonChatStringForUserAsync'").
 local filtered = setmetatable({}, { __mode = "k" }) -- result → text
 M.FilterStringAsync = function(self, text, from_user_id)
-    if svc.RunService:IsClient() then error("Must only be called from server scripts", 0) end
+    if game:GetService("RunService"):IsClient() then error("Must only be called from server scripts", 0) end
     if type(text) ~= "string" then error("Argument 1 missing or nil", 2) end
     if tonumber(from_user_id) == nil then error("Argument 2 missing or nil", 2) end
     local r = create("TextFilterResult")
