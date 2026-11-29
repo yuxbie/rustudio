@@ -128,21 +128,7 @@ fn run_internal(req: Request) -> Result<Response, String> {
     let dbg = std::env::var_os("RUSTUDIO_HTTP_DEBUG").is_some();
     let method = req.method.clone();
     let url = req.url.clone();
-    let res = if is_roblox_domain(&req.url) {
-        let _ = rustudio_core::assets::wait_for_session(Duration::from_secs(10));
-        let session = rustudio_core::assets::session_client()
-            .and_then(|c| c.lock().ok().and_then(|g| g.as_ref().map(|c| c.session.downloader())));
-        if let Some(s) = session {
-            let (status, status_message, headers, body) = s
-                .raw_request(&req.method, &req.url, &req.headers, req.body.as_deref())
-                .map_err(|e| format!("HttpError: ConnectFail ({e})"))?;
-            Ok(Response { status, status_message, headers, body })
-        } else {
-            run(req)
-        }
-    } else {
-        run(req)
-    };
+    let res = run(req);
     if dbg {
         match &res {
             Ok(r) => {
@@ -168,7 +154,7 @@ fn run(req: Request) -> Result<Response, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(30)))
         .http_status_as_error(false)
-        .user_agent("RobloxStudio/WinInet RobloxApp/0.746.0.7461269 (GlobalDist; RobloxDirectDownload)")
+        .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
     let mut b = ureq::http::Request::builder().method(req.method.as_str()).uri(&req.url);

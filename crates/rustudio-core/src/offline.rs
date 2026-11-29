@@ -134,6 +134,12 @@ impl Client {
     pub fn open(_config: AccountConfig) -> Result<Client> {
         Err(unavailable())
     }
+    pub fn user_id(&self) -> u64 {
+        0
+    }
+    pub fn avatar_json(&self) -> Result<serde_json::Value> {
+        Err(unavailable())
+    }
     pub fn download_asset(&self, _id: u64, _version: Option<u64>) -> Result<Vec<u8>> {
         Err(unavailable())
     }
