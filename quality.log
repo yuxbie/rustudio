@@ -1,0 +1,52 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 10m 16s
+    191 crates/rustudio-core/src/mech.rs: warning: float has excessive precision
+      7 crates/rustudio-core/src/assets.rs: warning: very complex type used. Consider factoring parts into `type` definitions
+      5 crates/rustudio-core/src/fbx_anim.rs: warning: doc list item without indentation
+      4 crates/rustudio-core/src/bench.rs: warning: very complex type used. Consider factoring parts into `type` definitions
+      3 crates/rustudio-core/src/terrain.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<3>().0.iter()`
+      2 crates/rustudio-core/src/truss.rs: error: approximate value of `f{32, 64}::consts::FRAC_1_SQRT_2` found
+      2 crates/rustudio-core/src/terrain.rs: warning: the loop variable `axis` is used to index `STRIDE`
+      2 crates/rustudio-core/src/mesh.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<8>().0.iter()`
+      2 crates/rustudio-core/src/mesh.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<6>().0.iter()`
+      2 crates/rustudio-core/src/mesh.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<4>().0.iter()`
+      2 crates/rustudio-core/src/mesh.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<3>().0`
+      2 crates/rustudio-core/src/mesh.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<12>().0.iter()`
+      2 crates/rustudio-core/src/fbx.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<8>().0.iter()`
+      2 crates/rustudio-core/src/fbx.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<4>().0.iter()`
+      2 crates/rustudio-core/src/doc.rs: warning: very complex type used. Consider factoring parts into `type` definitions
+      2 crates/rustudio-core/src/doc.rs: warning: variable does not need to be mutable
+      2 crates/rustudio-core/src/assets.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<3>().0.iter()`
+      1 warning: build failed, waiting for other jobs to finish...
+      1 warning: `rustudio-core` (lib) generated 261 warnings
+      1 warning: `egui` (lib) generated 1 warning
+      1 vendor/egui/src/containers/scene.rs: warning: use of deprecated constant `std::f32::EPSILON`: replaced by the `EPSILON` associated constant on `f32`
+      1 error: could not compile `rustudio-core` (lib) due to 2 previous errors; 261 warnings emitted
+      1 crates/rustudio-core/src/terrain_region.rs: warning: unnecessary closure used with `bool::then`
+      1 crates/rustudio-core/src/terrain_mat.rs: warning: called `Iterator::last` on a `DoubleEndedIterator`; this will needlessly iterate the entire iterator
+      1 crates/rustudio-core/src/terrain.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<2>().0`
+      1 crates/rustudio-core/src/terrain.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<28>().0.iter()`
+      1 crates/rustudio-core/src/terrain.rs: warning: the loop variable `axis` is used to index `vertex.wind_local`
+      1 crates/rustudio-core/src/terrain.rs: warning: manual checked division: check performed here
+      1 crates/rustudio-core/src/terrain.rs: warning: manual `Range::contains` implementation: help: use: `(1..CS).contains(&v)`
+      1 crates/rustudio-core/src/studio_content.rs: warning: matching on `Some` with `ok()` is redundant
+      1 crates/rustudio-core/src/project_values.rs: warning: derefed type is same as origin: help: try: `cur.superclass`
+      1 crates/rustudio-core/src/mesh.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<9>().0`
+      1 crates/rustudio-core/src/mesh.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<4>().0`
+      1 crates/rustudio-core/src/mesh.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<3>().0.iter()`
+      1 crates/rustudio-core/src/mesh.rs: warning: using `chunks_exact` with a constant chunk size: help: consider using `as_chunks` instead: `as_chunks::<12>().0`
+      1 crates/rustudio-core/src/mesh.rs: warning: the loop variable `v` is only used to index `table`
+      1 crates/rustudio-core/src/mesh.rs: warning: manual implementation of `.is_multiple_of()`: help: replace with: `!ni.is_multiple_of(3)`
+      1 crates/rustudio-core/src/load_trace.rs: warning: very complex type used. Consider factoring parts into `type` definitions
+      1 crates/rustudio-core/src/grass_stream.rs: warning: method `next` can be confused for the standard trait method `std::iter::Iterator::next`
+      1 crates/rustudio-core/src/grass_stream.rs: warning: float has excessive precision
+      1 crates/rustudio-core/src/doc.rs: warning: returning the result of a `let` binding from a block
+      1 crates/rustudio-core/src/doc.rs: warning: consider using `sort_by_key`
+      1 crates/rustudio-core/src/diagnostics.rs: warning: this `if` statement can be collapsed
+      1 crates/rustudio-core/src/cage_rbf.rs: warning: the loop variable `j` is used to index `c`
+      1 crates/rustudio-core/src/body.rs: warning: you seem to be trying to use `match` for destructuring a single pattern. Consider using `if let`: help: try: `if let Some(Variant::Bool(b)) = i.properties.get(&crate::ukey!("Enabled")) { return *b }`
+      1 crates/rustudio-core/src/bench.rs: warning: consider using `sort_by_key`
+      1 crates/rustudio-core/src/assets.rs: warning: you should consider adding a `Default` implementation for `ScriptsRunning`
+      1 crates/rustudio-core/src/assets.rs: warning: using `clone` on type `LoadedTexture` which implements the `Copy` trait: help: try dereferencing it: `*t`
+      1 crates/rustudio-core/src/assets.rs: warning: using `chunks_exact` with a constant chunk size
+      1 crates/rustudio-core/src/assets.rs: warning: unused imports: `Duration`, `Instant`, and `SystemTime`
+      1 crates/rustudio-core/src/assets.rs: warning: function `note_refused` is never used
