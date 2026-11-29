@@ -556,6 +556,22 @@ fn insert_model(doc: &mut Document, path: &Path, name: &str, parent: Ref) -> Opt
     Some(top)
 }
 
+const BUILTIN_ANIMATE: &str = include_str!("../kits/third_person/Animate.lua");
+const BUILTIN_HEALTH: &str = include_str!("../kits/third_person/Health.lua");
+
+/// Health and Animate from the built-in kit (a place's own stay).
+fn insert_builtin_character_scripts(doc: &mut Document, character: Ref) -> Vec<&'static str> {
+    let mut added = Vec::new();
+    for (class, name, source) in [("Script", "Health", BUILTIN_HEALTH), ("LocalScript", "Animate", BUILTIN_ANIMATE)] {
+        if child_named(doc, character, name).is_none() {
+            let r = doc.dom.insert(character, script(class, name, source.to_string()));
+            doc.mark_tree(r);
+            added.push(name);
+        }
+    }
+    added
+}
+
 /// Adds Health and Animate to a new character (after StarterCharacterScripts
 /// were copied in, so a place's own Health / Animate stays). Returns the names added.
 pub fn insert_character_scripts(
@@ -564,7 +580,7 @@ pub fn insert_character_scripts(
     rig: RigType,
 ) -> Vec<&'static str> {
     let Some(root_dir) = studio_dir() else {
-        return Vec::new();
+        return insert_builtin_character_scripts(doc, character);
     };
     let avatar = root_dir.join("content/avatar/scripts");
     let mut added = Vec::new();

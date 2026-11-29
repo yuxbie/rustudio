@@ -5100,6 +5100,8 @@ mod client_start_order_tests {
         assert_ne!(before, "none", "no character spawned");
         press(&mut game, egui::Key::W, true);
         ptick(&mut game, 120);
+        let posed = client_string(&mut game, "local c = game.Players.LocalPlayer.Character local n = 0 for _, d in c:GetDescendants() do if d:IsA('Motor6D') and d.Transform ~= CFrame.new() then n += 1 end end _G.out = tostring(c:FindFirstChild('Animate') ~= nil) .. ':' .. n");
+        assert!(posed.starts_with("true:") && posed != "true:0", "Animate did not pose the joints while walking: {posed}");
         press(&mut game, egui::Key::W, false);
         let after = client_string(&mut game, xz);
         assert_ne!(before, after, "W did not move the character");
