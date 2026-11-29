@@ -390,7 +390,7 @@ impl Editor {
         if self.game.play.is_some() {
             return Some("Play is running; attach after Stop");
         }
-        if self.self.mcp_live_activity().is_some_and(|a| !a.joined) {
+        if self.mcp_live_activity().is_some_and(|a| !a.joined) {
             return Some("the place is still loading");
         }
         None

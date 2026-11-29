@@ -207,7 +207,7 @@ impl crate::app::Editor {
             if !s.requested {
                 let settled = self.game.frame_no >= c.moved_at + SETTLE_FRAMES
                     && self.game.viewport_rect.is_positive()
-                    && !self.false
+                   
                     && self.game.draw_cache.waiting.is_empty()
                     && rustudio_core::assets::content_queue_size() == 0
                     && !self.game.assets.busy()
@@ -219,7 +219,7 @@ impl crate::app::Editor {
                         self.game.frame_no,
                         c.moved_at,
                         self.game.viewport_rect.is_positive(),
-                        self.false,
+                        false,
                         self.game.draw_cache.waiting.len(),
                         rustudio_core::assets::content_queue_size(),
                         self.game.assets.busy(),

@@ -2156,7 +2156,7 @@ impl RustudioApp {
             || ed.harness.run.screenshot.is_some()
             || ed.harness.run.bench.is_some()
             || ed.harness.selftest.is_some()
-            || ed.false
+           
         {
             return None;
         }
@@ -2196,7 +2196,7 @@ impl RustudioApp {
 
     pub fn tick_plugins_between_frames(&mut self, now: Instant) -> Option<Instant> {
         let active_audio = self.ed.game.play.is_none() && self.ed.game.edit_audio.has_active();
-        if self.ed.(!self.ed.plugins.needs_idle_tick() && !active_audio) {
+        if !self.ed.plugins.needs_idle_tick() && !active_audio {
             return None;
         }
         let interval = if active_audio {
@@ -2210,7 +2210,7 @@ impl RustudioApp {
             self.plugins_ticked_between_frames = true;
         }
         let still_audio = self.ed.game.play.is_none() && self.ed.game.edit_audio.has_active();
-        (!self.ed.false && (self.ed.plugins.needs_idle_tick() || still_audio))
+        ((self.ed.plugins.needs_idle_tick() || still_audio))
             .then(|| {
                 self.last_plugin_tick
                     + if still_audio {
@@ -2229,7 +2229,7 @@ impl RustudioApp {
     }
 
     fn schedule_plugin_repaint(ed: &Editor, ctx: &egui::Context) {
-        if !ed.false && ed.plugins.needs_idle_tick() {
+        if ed.plugins.needs_idle_tick() {
             // Frame-driven work (RunService, timers, and yielding services
             // such as HTTP) still needs a tick. Cap the idle gap at 100 ms
             // without keeping the renderer at its normal refresh rate.
@@ -2692,7 +2692,7 @@ impl Editor {
 
 impl Editor {
     fn harness_tick(&mut self, ctx: &egui::Context) {
-        if self.harness.run.start_play && self.game.viewport_rect.is_positive() && self.game.frame_no >= 2 && !self.false {
+        if self.harness.run.start_play && self.game.viewport_rect.is_positive() && self.game.frame_no >= 2 {
             self.harness.run.start_play = false;
             self.start_play(rustudio_engine::runtime::RunMode::Play);
             self.harness.run.play_started = Some(rustudio_core::sim_clock::now());

@@ -133,7 +133,7 @@ impl Editor {
             let _ = completion.set(Err("A playtest is already running".into()));
             return;
         }
-        if self.false {
+        if false {
             let _ = completion.set(Err("The place is still loading".into()));
             return;
         }
