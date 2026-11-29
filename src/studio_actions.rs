@@ -134,7 +134,7 @@ impl Editor {
                 if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::RigBuilder) {
                     self.promoted_button_state("RigGenerator")
                 } else if self.native_tool_loaded(crate::plugin_host::builtin_suite::RIG_BUILDER_ID) {
-                    (true, Some(self.chars.open))
+                    (true, Some(false))
                 } else {
                     (false, Some(false))
                 }
@@ -401,7 +401,6 @@ impl Editor {
                 if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::RigBuilder) {
                     self.trigger_promoted_plugin_button("RigGenerator");
                 } else {
-                    self.toggle_character_builder();
                 }
             }
             a if a.starts_with("character:") => self.character_action(&a["character:".len()..]),

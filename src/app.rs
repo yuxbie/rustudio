@@ -230,7 +230,6 @@ pub struct Editor {
     pub props: PropertiesState,
     pub(crate) panel_cache: crate::panel_cache::Panels,
     /// The character builder window (Home / Avatar → Character).
-    pub chars: crate::char_builder::CharBuilder,
     /// Scripts to open (or focus) as editor tabs at the end of the frame.
     pub open_script: Vec<Ref>,
     /// Script tabs a plugin closed (ScriptDocument:CloseAsync).
@@ -440,7 +439,6 @@ impl RustudioApp {
             explorer: ExplorerState::default(),
             props: PropertiesState::default(),
             panel_cache: Default::default(),
-            chars: Default::default(),
             open_script: Vec::new(),
             close_script: Vec::new(),
             document_tabs_reset: false,
@@ -751,7 +749,7 @@ impl Editor {
                 .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
                 .and_then(|v| v.get("place_id")?.as_u64())
                 .unwrap_or(0);
-            rustudio_account::session::set_place_context(place);
+            let _ = place;
         }
         // A project folder, or a project file itself.
         if path.is_dir() {
@@ -2581,7 +2579,6 @@ impl RustudioApp {
         rustudio_engine::runtime::domains::assets_cloud::capture::frame_tick(&ctx, ed.game.viewport_rect);
         ed.confirm_ui(&ctx);
         if ed.native_tool_loaded(crate::plugin_host::builtin_suite::RIG_BUILDER_ID) {
-            ed.character_builder_window(&ctx);
         }
         ed.file_sync_popover_ui(&ctx);
         self.watchdog.stage("dock UI", "harness and screenshot readback");
@@ -2605,14 +2602,6 @@ impl RustudioApp {
         if rustudio_core::profiler::active() {
             rustudio_player::profiler_counters::sample(&ed.game);
             thread_local! { static TC: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) }; }
-            TC.with(|tc| {
-                let (mut s, mut r) = tc.get();
-                use std::sync::atomic::Ordering::Relaxed;
-                use rustudio_core::profiler::Cat;
-                rustudio_player::profiler_counters::rate_from_total("Team Create sent", Cat::Network, rustudio_net::rtcio::BYTES_SENT.load(Relaxed), &mut s);
-                rustudio_player::profiler_counters::rate_from_total("Team Create received", Cat::Network, rustudio_net::rtcio::BYTES_RECEIVED.load(Relaxed), &mut r);
-                tc.set((s, r));
-            });
         }
         // RUSTUDIO_GPU_TIMING: resolve this frame's GPU timestamps, collect finished ones.
         if let Some(rs) = ed.game.render_state.as_ref() {

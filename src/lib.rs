@@ -22,7 +22,6 @@ pub mod command_bar;
 pub mod cloud_ui;
 pub mod ui_pointer;
 pub mod update;
-pub mod char_builder;
 pub mod ribbon_quick;
 #[cfg(target_os = "macos")]
 pub mod macos;
@@ -500,11 +499,6 @@ pub fn run() -> eframe::Result<()> {
     // Before any thread makes a Luau VM: the flags are process-global.
     rustudio_engine::runtime::luau_flags();
     rustudio_render::matpack::init_from_env();
-    // RUSTUDIO_PLACE_CONTEXT=ID: ask asset delivery in that Roblox place's
-    // context for a local file (a copy of a Roblox place).
-    if let Some(p) = std::env::var("RUSTUDIO_PLACE_CONTEXT").ok().and_then(|v| v.parse().ok()) {
-        rustudio_account::session::set_place_context(p);
-    }
     // `--install-studio-content`: download Studio's built-in content from
     // Roblox's CDN into ~/.local/share/rustudio/studio, then exit.
     if std::env::args().any(|a| a == "--install-studio-content") {

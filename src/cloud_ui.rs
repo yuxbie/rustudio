@@ -1,62 +1,36 @@
 //! Offline stand-ins for the removed online-places layer: the types the
 //! Start Page and settings code still name, with no network behind them.
-use std::sync::Arc;
-
 use rbx_dom_weak::types::Ref;
-use rustudio_account::{CloudApi, Endpoints, Experience, PlaceCache, TeamCreateStatus, VersionType};
 
 use crate::app::Editor;
 
-pub type ApiFactory = Arc<dyn Fn() -> Option<CloudApi> + Send + Sync>;
-
-type Listing = Option<Result<Vec<Experience>, String>>;
-
-#[derive(Default)]
-pub(crate) struct Paged {
-    pub list: Listing,
-    pub page: u32,
-    pub more: bool,
-    pub loading: bool,
-    pub refreshing: bool,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VersionType {
+    Saved,
+    Published,
 }
 
-impl Paged {
-    pub fn fresh() -> Paged {
-        Paged { list: Some(Ok(Vec::new())), more: true, ..Default::default() }
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TeamCreateStatus {
+    Offline,
+}
+
+impl TeamCreateStatus {
+    pub fn describe(&self) -> String {
+        "Offline".into()
     }
-    pub fn next_page(&mut self) -> Option<u32> {
-        if self.loading || !self.more {
-            return None;
-        }
-        self.loading = true;
-        Some(self.page)
-    }
-    pub fn arrived(&mut self, page: u32, r: Result<(Vec<Experience>, bool), String>) {
-        if page != self.page {
-            return;
-        }
-        self.loading = false;
-        let refreshing = std::mem::take(&mut self.refreshing);
-        match r {
-            Ok((rows, more)) if refreshing => {
-                self.list = Some(Ok(rows));
-                self.page = 1;
-                self.more = more;
-            }
-            Err(_) if refreshing => self.more = false,
-            Ok((rows, more)) => {
-                if let Some(Ok(list)) = &mut self.list {
-                    list.extend(rows);
-                }
-                self.page += 1;
-                self.more = more;
-            }
-            Err(e) => {
-                self.list = Some(Err(e));
-                self.more = false;
-            }
-        }
-    }
+}
+
+#[derive(Clone, Default)]
+pub struct Endpoints {
+    pub thumbnails: String,
+}
+
+#[derive(Default)]
+pub struct PlaceCache;
+
+impl PlaceCache {
+    pub fn forget(&mut self, _place: u64) {}
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,7 +69,7 @@ impl CloudUi {
             collaborator_labels: Vec::new(),
             settings_open: false,
             tab: PickerTab::Recent,
-            cache: PlaceCache::default(),
+            cache: PlaceCache,
             endpoints: Endpoints::default(),
             url_input: String::new(),
             url_error: None,
@@ -106,16 +80,6 @@ impl CloudUi {
     }
     pub fn busy(&self) -> bool {
         false
-    }
-    pub(crate) fn factory(&self, client: Option<rustudio_core::assets::SharedClient>) -> ApiFactory {
-        let ep = self.endpoints.clone();
-        Arc::new(move || {
-            let session = {
-                let g = client.as_ref()?.lock().ok()?;
-                g.as_ref()?.session.downloader()
-            };
-            Some(CloudApi::new(session, ep.clone(), None))
-        })
     }
     pub fn refresh(&mut self, _client: Option<rustudio_core::assets::SharedClient>, _tab: PickerTab) {}
     pub fn forget_lists(&mut self) {}

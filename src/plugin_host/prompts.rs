@@ -231,7 +231,7 @@ pub fn open_url_later(url: String) {
 pub fn model_upload(title: &str, description: &str, user_id: u64) -> (&'static str, String, serde_json::Value) {
     (
         "POST",
-        rustudio_account::plugins::USER_AUTH_ASSETS_URL.to_string(),
+        String::new(),
         serde_json::json!({
             "assetType": "Model",
             "displayName": title,
@@ -302,34 +302,6 @@ fn asset_config_ui(ctx: &egui::Context, doc: &rustudio_core::doc::Document) {
         }
         c.borrow_mut().retain(|x| !close.contains(&x.id));
     });
-}
-
-/// The upload itself (multipart `request` + `fileContent`, then the
-/// operation is polled). Not run by any check: it publishes to the account.
-fn upload_model(title: &str, description: &str, rbxm: &[u8]) -> Result<u64, String> {
-    let config = rustudio_account::AccountConfig::load().map_err(|e| e.to_string())?;
-    let c = rustudio_account::Client::open(config).map_err(|e| e.describe())?;
-    let (method, url, request) = model_upload(title, description, c.session.profile.id);
-    const B: &str = "----rustudio-model-upload-3a91";
-    let mut body = Vec::new();
-    body.extend_from_slice(format!("--{B}\r\nContent-Disposition: form-data; name=\"request\"\r\nContent-Type: application/json\r\n\r\n").as_bytes());
-    body.extend_from_slice(request.to_string().as_bytes());
-    body.extend_from_slice(format!("\r\n--{B}\r\nContent-Disposition: form-data; name=\"fileContent\"; filename=\"asset.rbxm\"\r\nContent-Type: model/x-rbxm\r\n\r\n").as_bytes());
-    body.extend_from_slice(rbxm);
-    body.extend_from_slice(format!("\r\n--{B}--\r\n").as_bytes());
-    let (st, text) = c
-        .session
-        .send_csrf(method, &url, &format!("multipart/form-data; boundary={B}"), &body)
-        .map_err(|e| e.to_string())?;
-    if !(200..300).contains(&st) {
-        return Err(format!("HTTP {st}: {}", text.chars().take(200).collect::<String>()));
-    }
-    let op: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-    let id = op.pointer("/response/assetId").and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_u64().map(|n| n.to_string())));
-    match id.and_then(|s| s.parse().ok()) {
-        Some(n) => Ok(n),
-        None => Err(format!("upload answered: {}", text.chars().take(200).collect::<String>())),
-    }
 }
 
 /// Shows the dialogs plugins opened (call once a frame with the UI's
@@ -482,4 +454,8 @@ pub fn obj_text(doc: &rustudio_core::doc::Document, refs: &[rbx_dom_weak::types:
         }
     }
     out
+}
+
+fn upload_model(_title: &str, _description: &str, _rbxm: &[u8]) -> Result<u64, String> {
+    Err("online upload is not available".into())
 }

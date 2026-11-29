@@ -82,7 +82,7 @@ impl Game {
             w.asked.extend(want.iter().copied());
             let tx = w.tx.clone();
             std::thread::spawn(move || {
-                let got = rustudio_account::characters::thumbnails(rustudio_account::characters::Thumb::Asset, &want)
+                let got = rustudio_core::offline::characters::thumbnails(rustudio_core::offline::characters::Thumb::Asset, &want)
                     .unwrap_or_default();
                 for (id, bytes) in got {
                     if let Ok(img) = image::load_from_memory(&bytes) {

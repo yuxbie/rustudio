@@ -12,7 +12,6 @@ rustudio-render = { path = "../rustudio-render" }
 # The web-backed domains (avatar's appearance fetch, assets_cloud, web_social,
 # data_messaging) and the account session go through it. No cycle: account is
 # a leaf.
-rustudio-account = { path = "../rustudio-account" }
 # luau-jit: Luau's code generator for --!native scripts (vendor mlua: only
 # those, as Roblox; RUSTUDIO_NO_NATIVE=1 turns it off).
 mlua = { version = "0.12", features = ["luau", "luau-jit"] }

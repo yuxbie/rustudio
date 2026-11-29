@@ -422,7 +422,7 @@ pub fn run() -> eframe::Result<()> {
             serde_json::from_str::<serde_json::Value>(&text).ok()?.get("place_id")?.as_u64()
         });
     if let Some(place) = place_context {
-        rustudio_account::session::set_place_context(place);
+        let _ = place;
     }
     rustudio_core::load_trace::init();
     rustudio_core::crash::install();

@@ -64,7 +64,6 @@ impl Editor {
             self.ui.panel_requests.push((Tab::TerrainEditor, Some(false)));
         }
         if !self.native_tool_loaded(builtin_suite::RIG_BUILDER_ID) {
-            self.chars.open = false;
         }
         if !self.native_tool_loaded(builtin_suite::DRAGGERS_ID) {
             if matches!(self.tool, Tool::Select | Tool::Move | Tool::Scale | Tool::Rotate) {

@@ -208,11 +208,11 @@ fn load_icon(id: &str) -> Result<egui::ColorImage, String> {
         };
         let tid: u64 = field("id").and_then(|v| v.parse().ok()).ok_or("rbxthumb without an id")?;
         let kind = match field("type").unwrap_or_default().as_str() {
-            "AvatarHeadShot" | "Avatar" | "AvatarBust" => rustudio_account::characters::Thumb::User,
-            "Outfit" => rustudio_account::characters::Thumb::Outfit,
-            _ => rustudio_account::characters::Thumb::Asset,
+            "AvatarHeadShot" | "Avatar" | "AvatarBust" => rustudio_core::offline::characters::Thumb::User,
+            "Outfit" => rustudio_core::offline::characters::Thumb::Outfit,
+            _ => rustudio_core::offline::characters::Thumb::Asset,
         };
-        rustudio_account::characters::thumbnails(kind, &[tid])
+        rustudio_core::offline::characters::thumbnails(kind, &[tid])
             .map_err(|e| e.to_string())?
             .into_iter()
             .next()

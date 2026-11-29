@@ -16,7 +16,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-use rustudio_account::api::{public_asset_typed, AssetDownloadError};
+use crate::offline::{public_asset_typed, AssetDownloadError};
 
 use glam::{Vec2, Vec3};
 
@@ -65,7 +65,7 @@ fn track_fetch(id: &str, result: &Fetch) {
     content_track(id,match result {Fetch::Ready(_)=>2,Fetch::Pending=>1,Fetch::Unavailable(_)=>3});
 }
 
-pub type SharedClient = Arc<Mutex<Option<rustudio_account::Client>>>;
+pub type SharedClient = Arc<Mutex<Option<crate::offline::Client>>>;
 
 pub fn content_dir() -> PathBuf {
     if let Ok(p) = std::env::var("RUSTUDIO_CONTENT_DIR") {
@@ -1017,7 +1017,7 @@ impl AssetDownloads {
             Some(Err(error @ AssetDownloadError::Transient { .. })) => Err(error),
             Some(Err(error)) if version.is_some() => Err(error),
             Some(Err(error)) => self.retry(public).map_err(|public| {
-                let both = rustudio_account::Error::new(format!("{error}; {public}"));
+                let both = crate::offline::Error::new(format!("{error}; {public}"));
                 match public {
                     AssetDownloadError::Transient { status, retry_after, .. } => {
                         AssetDownloadError::Transient { status, retry_after, error: both }
@@ -1026,7 +1026,7 @@ impl AssetDownloads {
                     AssetDownloadError::Other(_) => AssetDownloadError::Other(both),
                 }
             }),
-            None if version.is_some() => Err(AssetDownloadError::Other(rustudio_account::Error::new(
+            None if version.is_some() => Err(AssetDownloadError::Other(crate::offline::Error::new(
                 "sign in (Account) to download asset versions",
             ))),
             None => self.retry(public),
@@ -1363,7 +1363,7 @@ fn fetch_rbxthumb(uri: &str) -> Fetch {
     map.insert(key.clone(), None);
     std::thread::spawn(move || {
         let r = (|| -> Result<Arc<Vec<u8>>, String> {
-            let agent = rustudio_account::api::agent();
+            let agent = crate::offline::agent();
             let mut resp = agent.get(&api_url).call().map_err(|e| e.to_string())?;
             if !resp.status().is_success() {
                 return Err(format!("HTTP {}", resp.status().as_u16()));
@@ -1429,7 +1429,7 @@ pub fn product_info(id: u64, kind: &str) -> Fetch {
     map.insert(key.clone(), None);
     std::thread::spawn(move || {
         let r = (|| {
-            let mut r = rustudio_account::api::agent()
+            let mut r = crate::offline::agent()
                 .get(&url)
                 .call()
                 .map_err(|e| e.to_string())?;
@@ -3006,7 +3006,7 @@ mod tests {
         AssetDownloadError::Transient {
             status,
             retry_after: retry_after.map(|value| value.parse().unwrap()),
-            error: rustudio_account::Error::new(format!("HTTP {status}")),
+            error: crate::offline::Error::new(format!("HTTP {status}")),
         }
     }
 
@@ -3123,7 +3123,7 @@ mod tests {
     #[test]
     fn editor_download_falls_back_on_auth_refusal_only_for_unversioned_assets() {
         let downloads = AssetDownloads::new([Duration::ZERO; ASSET_BACKOFF.len()]);
-        let auth = || Err(rustudio_account::Error::new("Authentication required").into());
+        let auth = || Err(crate::offline::Error::new("Authentication required").into());
         assert_eq!(
             downloads
                 .editor_download(None, Some(auth), || Ok(vec![42]))
@@ -3258,7 +3258,7 @@ mod tests {
     fn refusals_are_remembered_until_a_session_arrives() {
         let id = 7_000_000_003;
         assert_eq!(refused(id), None);
-        let refusal = AssetDownloadError::Refused(rustudio_account::Error::new(
+        let refusal = AssetDownloadError::Refused(crate::offline::Error::new(
             "asset 7000000003: public asset delivery: Authentication required to access Asset.",
         ));
         assert_eq!(
@@ -3267,7 +3267,7 @@ mod tests {
         );
         assert!(refused(id).is_some());
         // Other failures (the link was down) are asked again.
-        download_error(7_000_000_004, AssetDownloadError::Other(rustudio_account::Error::new("io")));
+        download_error(7_000_000_004, AssetDownloadError::Other(crate::offline::Error::new("io")));
         assert_eq!(refused(7_000_000_004), None);
         download_error(7_000_000_005, transient(429, None));
         assert_eq!(refused(7_000_000_005), None);

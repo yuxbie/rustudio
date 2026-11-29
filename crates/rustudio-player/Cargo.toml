@@ -6,7 +6,6 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-rustudio-account = { path = "../rustudio-account" }
 rustudio-core = { path = "../rustudio-core" }
 rustudio-physics = { path = "../rustudio-physics" }
 rustudio-render = { path = "../rustudio-render" }
