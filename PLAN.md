@@ -51,7 +51,7 @@ Done when: no `cloud`, `toolbox`, `plugin_store`, `team_create` identifiers rema
 - [x] `web_social*` (Marketplace, Social, Teleport, Group, Moderation, Ads) replaced by a no-op stub
 - [x] DataStore / MessagingService / AssetService / Players web / avatar web answer "not available" via `core::offline`
 - [x] (S) Delete the `web_social` stub and unregister it (`domains/mod.rs`, `runtime.rs`, `play_teleport.rs`, `security.rs`)
-- [ ] (M) Delete `assets_cloud_web`, `avatar_web`, `players_chat_web`, `data_messaging` web code; keep only what has a local meaning
+- [ ] (M) Delete `assets_cloud_web` and the `avatar_web` / `players_chat_web` stubs (both now inert, no Roblox hosts); keep `data_messaging` only if it gets a local backend
 - [ ] (M) DataStore: provider interface and local backend (Phase 8)
 - [ ] (M) Players: no Roblox identity (user ids, thumbnails, friends, groups, badges, GamePasses); local profile and optional auth provider
 - [ ] (S) HttpService: keep generic HTTP; drop Roblox allow-lists, headers and the Roblox user agent leftovers
