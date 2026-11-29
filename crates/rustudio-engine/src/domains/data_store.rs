@@ -2,7 +2,6 @@
 //! Studio Play against the explicitly authorized scratch experience (data.md).
 use crate::runtime::{LInst, World};
 use mlua::{Lua, Table};
-use rustudio_core::offline::data::{Context, Request};
 use std::collections::HashMap;
 use std::sync::{
     mpsc::{self, Receiver, TryRecvError},
@@ -15,9 +14,6 @@ struct Jobs {
 }
 fn error(s: impl Into<String>) -> mlua::Error {
     mlua::Error::RuntimeError(s.into())
-}
-pub(super) fn session() -> Result<Arc<rustudio_core::offline::Session>, String> {
-    Err("online data stores are not available".into())
 }
 pub const LUA_METHODS: &[(&str, &str)] = &[
     ("BatchGetAsync", "GlobalDataStore"),
@@ -87,38 +83,14 @@ pub fn install(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
     )?;
     wire.set(
         "begin",
-        lua.create_function(|lua, (json, players): (String, usize)| {
-            let request: Request = serde_json::from_str(&json).map_err(|e| error(e.to_string()))?;
-            let w = lua
-                .app_data_ref::<World>()
-                .ok_or_else(|| error("the play session has ended"))?;
-            let d = w.d();
-            let root = d.dom.root_ref();
-            let id = |name| match d.prop(root, name) {
-                Some(rbx_dom_weak::types::Variant::Int64(n)) => n.max(0) as u64,
-                Some(rbx_dom_weak::types::Variant::Int32(n)) => n.max(0) as u64,
-                _ => 0,
-            };
-            let context = Context {
-                place: id("PlaceId"),
-                universe: id("GameId"),
-                players,
-            };
-            drop(w);
+        lua.create_function(|lua, (json, _players): (String, usize)| {
+            serde_json::from_str::<serde_json::Value>(&json).map_err(|e| error(e.to_string()))?;
             let (tx, rx) = mpsc::channel();
+            let _ = tx.send(Err("online data stores are not available".to_string()));
             let mut jobs = lua.app_data_mut::<Jobs>().unwrap();
             jobs.next += 1;
             let id = jobs.next;
             jobs.pending.insert(id, rx);
-            drop(jobs);
-            std::thread::spawn(move || {
-                let response = (|| {
-                    let s = session()?;
-                    let r = request.execute(&s, context).map_err(|e| e.to_string())?;
-                    serde_json::to_string(&r).map_err(|e| e.to_string())
-                })();
-                let _ = tx.send(response);
-            });
             Ok(id)
         })?,
     )?;
@@ -359,79 +331,6 @@ wrap('OrderedDataStore','GetSortedAsync',function(self,ascending,n,min,max)
  return pages('DataStorePages',{path=p,kind='sorted',ordered=true})
 end)
 "###;
-
-/// The headless harness already accepts RUSTUDIO_PLACE_CONTEXT for asset
-/// delivery. Resolve that explicit published context before scripts start,
-/// rather than requiring an upload merely to attach an existing place id.
-pub fn bind_context(lua: &Lua) -> mlua::Result<()> {
-    let Some(place) = std::env::var("RUSTUDIO_PLACE_CONTEXT")
-        .ok()
-        .and_then(|s| s.parse::<u64>().ok())
-        .filter(|p| *p != 0)
-    else {
-        return Ok(());
-    };
-    {
-        let w = lua
-            .app_data_ref::<World>()
-            .ok_or_else(|| error("the play session has ended"))?;
-        let d = w.d();
-        if matches!(d.prop(d.dom.root_ref(),"PlaceId"),Some(rbx_dom_weak::types::Variant::Int64(n))if n!=0)
-        {
-            return Ok(());
-        }
-    }
-    static IDS: Mutex<Option<(u64, u64)>> = Mutex::new(None);
-    let cached = IDS
-        .lock()
-        .ok()
-        .and_then(|x| *x)
-        .filter(|x| x.0 == place)
-        .map(|x| x.1);
-    let universe = match cached {
-        Some(u) => u,
-        None => {
-            let s = session().map_err(error)?;
-            let (status, body) = s
-                .get(&format!(
-                    "https://apis.roblox.com/universes/v1/places/{place}/universe"
-                ))
-                .map_err(|e| error(e.to_string()))?;
-            if status != 200 {
-                return Err(error(format!(
-                    "published place context returned HTTP {status}"
-                )));
-            }
-            let v: serde_json::Value = serde_json::from_str(&body)
-                .map_err(|_| error("invalid published place context"))?;
-            let u = v["universeId"]
-                .as_u64()
-                .filter(|u| *u != 0)
-                .ok_or_else(|| error("published place has no universe"))?;
-            if let Ok(mut held) = IDS.lock() {
-                *held = Some((place, u))
-            };
-            u
-        }
-    };
-    let mut w = lua.app_data_mut::<World>().unwrap();
-    let d = w
-        .doc
-        .as_mut()
-        .ok_or_else(|| error("the play session has ended"))?;
-    let root = d.dom.root_ref();
-    if let Some(i) = d.dom.get_by_ref_mut(root) {
-        i.properties.insert(
-            rbx_dom_weak::ustr("PlaceId"),
-            rbx_dom_weak::types::Variant::Int64(place as i64),
-        );
-        i.properties.insert(
-            rbx_dom_weak::ustr("GameId"),
-            rbx_dom_weak::types::Variant::Int64(universe as i64),
-        );
-    }
-    Ok(())
-}
 
 #[cfg(test)]
 mod tests {

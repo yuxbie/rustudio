@@ -20,7 +20,6 @@ mod memory_backend;
 mod messaging;
 #[path = "data_store.rs"]
 mod store;
-pub use store::bind_context;
 pub static LUA_METHODS: std::sync::LazyLock<Vec<(&'static str, &'static str)>> =
     std::sync::LazyLock::new(|| {
         let mut methods = memory::LUA_METHODS.to_vec();
@@ -231,7 +230,7 @@ fn install_mode(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
     let server = lua.load("return function() local r=game:GetService('RunService'); return r:IsServer() and r:IsRunning() end").eval::<mlua::Function>()?;
     let remote = lua.create_table()?;
     lua.set_named_registry_value("rustudio_messaging_remote", remote.clone())?;
-    let messaging_local = local_mode || PLAY_UNIVERSE.load(std::sync::atomic::Ordering::Relaxed) == 0;
+    let messaging_local = true;
     lua.load(messaging::SOURCE)
         .set_name("=rustudio.data.messaging")
         .call::<()>((messaging_local, create.clone(), encode, server.clone(), remote))?;
@@ -269,7 +268,6 @@ fn install_mode(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
         .call::<()>((local_mode, create, properties, fire, report, server, none))?;
     store::install(lua, local_mode)?;
     memory_backend::install(lua, local_mode)?;
-    messaging::install_backend(lua, messaging_local)?;
     Ok(())
 }
 pub fn step(_: &Lua, _: f64) -> mlua::Result<()> {

@@ -7116,7 +7116,6 @@ impl Runtime {
     /// Defines `game` and `workspace` once the DataModel is in place.
     pub fn bind_globals(&self) -> mlua::Result<()> {
         let lua = &self.lua;
-        domains::data::bind_context(lua)?;
         let (root, ws) = {
             let w = world(lua)?;
             let d = w.d();
