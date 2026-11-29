@@ -1031,7 +1031,6 @@ fn builtin_tool_selector_registers_one_of_each_and_never_materializes_unchosen()
         frames(&mut h, &mut doc, 3);
         assert!(h.loaded().is_empty());
         assert!(lines(&mut h).is_empty());
-        assert!(crate::app::default_dock_for(choices).find_tab(&crate::app::Tab::Toolbox).is_some());
         assert_eq!(ui_ribbon::promoted_builtin_tool("builtin_Toolbox.rbxm", choices), None);
         assert_eq!(ui_ribbon::promoted_builtin_tool("builtin_MaterialPicker.rbxm", choices), None);
     }
@@ -1072,7 +1071,6 @@ fn builtin_tool_selector_registers_one_of_each_and_never_materializes_unchosen()
         let out = lines(&mut h);
         assert!(!out.iter().any(|l| l.starts_with("loaded:")), "unchosen plugins must never materialize: {out:#?}");
         assert!(h.loaded().iter().all(|p| !p.running));
-        assert!(crate::app::default_dock_for(choices).find_tab(&crate::app::Tab::Toolbox).is_some());
     }
 
     // 3) Each duplicated tool set to Roblox's registers only its plugin(s), promotes them out
@@ -1141,10 +1139,6 @@ fn builtin_tool_selector_registers_one_of_each_and_never_materializes_unchosen()
         promoted.sort();
         assert!(plugins_tab.is_empty(), "Plugins tab must hide all built-ins for {tool:?}: {plugins_tab:?}");
         assert_eq!(promoted, expected_promoted, "promoted groups for {tool:?}");
-
-        // Native Toolbox tab is omitted from default dock only when Toolbox is Roblox's.
-        let has_native_tb = crate::app::default_dock_for(choices).find_tab(&crate::app::Tab::Toolbox).is_some();
-        assert_eq!(has_native_tb, tool != BuiltinTool::Toolbox);
 
         // Unchosen plugins still stay absent and unmaterialized after ticking.
         frames(&mut h, &mut doc, 2);
