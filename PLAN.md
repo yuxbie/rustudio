@@ -24,7 +24,7 @@ Legend: [x] done, [ ] todo, (S/M/L) rough size. "Done when" is the acceptance te
 
 ## Phase 0: tooling [done]
 - [x] `cargo audit` job (non-blocking) in extra.yml; extra jobs publish logs to branches `ci-audit`, `ci-quality`, `ci-windows`
-- [x] Patched advisories in Cargo.lock (cookie, url, zstd, zstd-safe, heapless) via the `update-lock` workflow
+- [x] Patched advisories in Cargo.lock (cookie, url, zstd, zstd-safe, heapless 0.9.4 via parry3d rstar 0.14) via the `update-lock` workflow
 - [ ] (S) Audit leftovers: unmaintained crates (chrono, paste, zbus_names, zvariant) and any remaining advisories; re-run audit
 - [x] (S) Read `ci-windows` and `ci-quality` logs: Windows check is clean, quality test errors fixed; Linux and Windows release artifacts build (run 46265093519)
 - [ ] (S) Drop the non-blocking flag on the Windows check once it stays green for a few pushes
