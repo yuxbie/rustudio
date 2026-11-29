@@ -83,7 +83,7 @@ Done when: one tiny sample game goes from the editor to a standalone build befor
 - [ ] (L) Own default content: fonts, textures, sounds, terrain colours, sky, `studs` texture, particles (own or CC0, credited)
 - [ ] (L) Own character system (detail and milestones C1-C6 in `docs/CHARACTER-SYSTEM.md`): blocky rig, own meshes, own animations (idle, walk, run, jump, fall, climb, swim)
 - [ ] (M) Own default scripts: Animate, controls, camera, health, respawn (rewritten, Humanoid API kept); controls+camera landed as `kits/third_person/RustudioControls.lua` (added at Play when no Studio content and no own PlayerModule); Animate, health, respawn still open
-- [ ] (M) Starter Kits: replaceable templates (Third-Person, First-Person, Top-Down, Platformer, No-Character) with own character, controls and camera scripts, chosen in New Place and copied into `StarterPlayerScripts`; `CharacterAutoLoads` off gives a game with no character
+- [ ] (M) Starter Kits (Third-Person and Empty done: chosen on the Start Page, scripts saved with the place; First-Person, Top-Down, Platformer open): replaceable templates (Third-Person, First-Person, Top-Down, Platformer, No-Character) with own character, controls and camera scripts, chosen in New Place and copied into `StarterPlayerScripts`; `CharacterAutoLoads` off gives a game with no character
 - [ ] (S) Procedural animations in Luau (idle, walk, jump, fall) so no animation asset is needed
 - [ ] (M) Own in-game GUI set (optional, replaceable): chat, player list, health bar, backpack, emote menu, top bar; `StarterGui:SetCoreGuiEnabled` kept
 - [ ] (S) Remove Roblox avatar/catalog loading (`GetCharacterAppearanceAsync`, HumanoidDescription from web); description stays local
