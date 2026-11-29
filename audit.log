@@ -1,0 +1,23 @@
+Crate:     chrono
+Version:   0.4.45
+Title:     chrono is unmaintained
+Solution:  No fixed upgrade is available!
+Crate:     paste
+Version:   1.0.15
+Title:     paste - no longer maintained
+Solution:  No fixed upgrade is available!
+Crate:     zbus_names
+Version:   4.3.5
+Title:     `zbus_names` is unmaintained
+Solution:  No fixed upgrade is available!
+Crate:     zvariant
+Version:   5.15.1
+Title:     `zvariant` is unmaintained
+Solution:  No fixed upgrade is available!
+Crate:     zvariant_derive
+Version:   5.15.1
+Title:     `zvariant_derive` is unmaintained
+Solution:  No fixed upgrade is available!
+Crate:     async-executor
+Version:   1.14.0
+warning: 6 allowed warnings found
