@@ -389,9 +389,33 @@ fn input_action_system_on(doc: &Document) -> bool {
 /// the names inserted.
 pub fn insert_player_scripts(doc: &mut Document) -> Result<Vec<&'static str>, String> {
     let Some(root_dir) = studio_dir() else {
-        return Ok(insert_own_loader(doc));
+        return Ok(insert_builtin_controls(doc));
     };
     insert_player_scripts_from(doc, &root_dir)
+}
+
+const BUILTIN_CONTROLS: &str = include_str!("../kits/third_person/RustudioControls.lua");
+
+/// Places that bring their own camera or controls keep them; every other
+/// place gets rustudio's built-in third-person kit.
+const OWN_CONTROL_NAMES: &[&str] = &["RustudioControls", "PlayerModule", "CameraScript", "ControlScript"];
+
+/// Installs the built-in third-person controls and camera into
+/// StarterPlayerScripts, unless the place has its own.
+fn insert_builtin_controls(doc: &mut Document) -> Vec<&'static str> {
+    let root = doc.dom.root_ref();
+    let sp = doc
+        .find_child(root, "StarterPlayer")
+        .unwrap_or_else(|| doc.dom.insert(root, InstanceBuilder::new("StarterPlayer").with_name("StarterPlayer")));
+    let sps = doc.find_child(sp, "StarterPlayerScripts").unwrap_or_else(|| {
+        doc.dom.insert(sp, InstanceBuilder::new("StarterPlayerScripts").with_name("StarterPlayerScripts"))
+    });
+    if OWN_CONTROL_NAMES.iter().any(|n| child_named(doc, sps, n).is_some()) {
+        return insert_own_loader(doc);
+    }
+    let r = doc.dom.insert(sps, script("LocalScript", "RustudioControls", BUILTIN_CONTROLS.to_string()));
+    doc.mark_tree(r);
+    vec!["RustudioControls"]
 }
 
 /// Roblox's PlayerScriptsLoader in rustudio's words: the client puts this
