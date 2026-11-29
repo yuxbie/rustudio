@@ -6023,6 +6023,14 @@ mod respawn_gui_tests {
                 rbx_dom_weak::types::Variant::Bool(false),
             );
         }
+        // The place's own controls: the built-in kit (which sets Scriptable) stays out.
+        let sp = game.doc.find_child(root, "StarterPlayer").unwrap_or_else(|| {
+            game.doc.dom.insert(root, InstanceBuilder::new("StarterPlayer").with_name("StarterPlayer"))
+        });
+        let sps = game.doc.find_child(sp, "StarterPlayerScripts").unwrap_or_else(|| {
+            game.doc.dom.insert(sp, InstanceBuilder::new("StarterPlayerScripts").with_name("StarterPlayerScripts"))
+        });
+        game.doc.dom.insert(sps, InstanceBuilder::new("Folder").with_name("RustudioControls"));
         game.start_play(RunMode::Play, &mut (), false, None);
         assert!(game.is_playing());
         let ctx = egui::Context::default();
