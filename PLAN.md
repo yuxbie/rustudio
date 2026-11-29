@@ -18,7 +18,7 @@ Legend: [x] done, [ ] todo, (S/M/L) rough size. "Done when" is the acceptance te
 - Removed: Toolbox, Plugin Store, Asset Manager, account/cloud/join UI, MCP tools, Team Create, character builder,
   `rustudio-account` and `rustudio-net` crates, Roblox Start Page and Experience Settings, Document.cloud.
 - Left: `rbxasset://` 219, `rbxassetid://` 111, `rbxtemp://` 58, `rbxthumb://` 8, `roblox.com` 70 strings,
-  170 files mentioning "roblox", studio content download, Roblox-owned default content, `core/offline.rs` stubs.
+  170 files mentioning "roblox", studio content download, Roblox-owned default content, `core/assets.rs` download path (now a stub).
 - Code health (see docs/CODEBASE-AUDIT.md): 337k lines, 55 files over 1500 lines, 1320 numeric literals that look
   like asset/place ids, 312 `RUSTUDIO_*` env switches, about 2500 `.unwrap()`, flat `src/` with 56 top-level files.
 
@@ -53,7 +53,7 @@ Done when: no `cloud`, `toolbox`, `plugin_store`, `team_create` identifiers rema
 
 ## Phase 2: engine domains (crates/rustudio-engine)
 - [x] `web_social*` (Marketplace, Social, Teleport, Group, Moderation, Ads) replaced by a no-op stub
-- [x] DataStore / MessagingService / AssetService / Players web / avatar web answer "not available" via `core::offline`
+- [x] DataStore / MessagingService / AssetService / Players web / avatar web answer "not available" (messaging is local-only)
 - [x] (S) Delete the `web_social` stub and unregister it (`domains/mod.rs`, `runtime.rs`, `play_teleport.rs`, `security.rs`)
 - [ ] (M) Delete `assets_cloud_web` and the `avatar_web` / `players_chat_web` stubs (both now inert, no Roblox hosts); keep `data_messaging` only if it gets a local backend
 - [ ] (M) DataStore: provider interface and local backend (Phase 8)
@@ -66,7 +66,7 @@ Done when: `rustudio-engine` has no `roblox`, `rbx*://` or `core::offline` refer
 - [x] `rustudio-account` and `rustudio-net` deleted, workspace and Cargo deps cleaned
 - [x] Inert stand-ins in `core/offline.rs` so the asset loader and domains compile
 - [x] Removed offline users: thumbnails (ui_ribbon, emote_wheel), game_avatar, DataStore session and place-context binding, CSM messaging transport (messaging is local-only), assets_cloud_web online reads, avatar fetch/accessory delivery
-- [ ] (M) Delete `core/offline.rs` (left: `core/assets.rs` Client/Error/agent/AssetDownloadError, `avatar.rs` parse_avatar/AvatarInfo): remove the dead download scheduler, `Client`/`Session`/`Downloader`, rbxthumb and product-info fetchers from `core/assets.rs`
+- [x] (M) Deleted `core/offline.rs`: session client, download scheduler, rbxthumb/product-info fetchers removed; `AvatarInfo`/`parse_avatar` moved to `core/avatar_info.rs` (goes with the Phase 3b character)
 - [ ] (S) Delete `player/account.rs` stub and `game.account` once the Account window and Players use no session
 Done when: `grep -r "offline::" crates src` returns nothing.
 
@@ -160,5 +160,5 @@ Done when: no file over 3000 lines, `src/` has at most 15 top-level files, and c
 - [ ] (S) Legal pass: no Roblox-owned asset, name, logo or protocol; keep MIT/Apache notices
 
 ## Suggested order
-1. Phase 1 and 2 leftovers (small, fast CI loops)  2. Phase 3 (delete offline.rs)  3. Phase 4 and 5 (content, URIs; the long part)
+1. Phase 1 and 2 leftovers (small, fast CI loops)  2. Phase 3b vertical slice  3. Phase 4 and 5 (content, URIs; the long part)
 4. Phase 8 (data) and Phase 11 hygiene in parallel  5. Phase 9 (multiplayer)  6. Phase 10 (export/Steam)  7. Phase 6, 7, 12
