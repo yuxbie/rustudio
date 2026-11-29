@@ -69,7 +69,7 @@ Done when: `rustudio-engine` has no `roblox`, `rbx*://` or `core::offline` refer
 - [x] Inert stand-ins in `core/offline.rs` so the asset loader and domains compile
 - [x] Removed offline users: thumbnails (ui_ribbon, emote_wheel), game_avatar, DataStore session and place-context binding, CSM messaging transport (messaging is local-only), assets_cloud_web online reads, avatar fetch/accessory delivery
 - [x] (M) Deleted `core/offline.rs`: session client, download scheduler, rbxthumb/product-info fetchers removed; `AvatarInfo`/`parse_avatar` moved to `core/avatar_info.rs` (goes with the Phase 3b character)
-- [ ] (S) Delete `player/account.rs` stub and `game.account` once the Account window and Players use no session
+- [x] Deleted `player/account.rs` and `game.account` (ribbon account button, avatar/emote look sync, session restore, Player identity lookups); Player is local (UserId 1)
 Done when: `grep -r "offline::" crates src` returns nothing.
 
 ## Phase 3b: vertical slice (new)
