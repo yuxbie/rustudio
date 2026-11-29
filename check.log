@@ -1,0 +1,106 @@
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded heapless v0.9.4
+  Downloaded rstar v0.14.0
+   Compiling rustls v0.23.46 (/home/runner/work/rustudio/rustudio/vendor/rustls)
+    Checking epaint v0.36.2 (/home/runner/work/rustudio/rustudio/vendor/epaint)
+   Compiling heapless v0.9.4
+    Checking rbx_dom_weak v4.2.0 (/home/runner/work/rustudio/rustudio/vendor/rbx_dom_weak)
+   Compiling luau0-src v0.23.0+luau745 (/home/runner/work/rustudio/rustudio/vendor/luau0-src)
+    Checking rstar v0.14.0
+    Checking rbx_binary v3.0.1
+   Compiling mlua-sys v0.13.0 (/home/runner/work/rustudio/rustudio/vendor/mlua-sys)
+    Checking rbx_xml v3.0.1
+    Checking parry3d v0.31.1 (/home/runner/work/rustudio/rustudio/vendor/parry3d)
+    Checking egui v0.36.2 (/home/runner/work/rustudio/rustudio/vendor/egui)
+vendor/egui/src/containers/scene.rs:79:42: warning: use of deprecated constant `std::f32::EPSILON`: replaced by the `EPSILON` associated constant on `f32`
+    Checking ureq v3.5.0
+    Checking rustudio-core v0.7.0 (/home/runner/work/rustudio/rustudio/crates/rustudio-core)
+crates/rustudio-core/src/assets.rs:17:17: warning: unused imports: `Duration`, `Instant`, and `SystemTime`
+    Checking rapier3d v0.36.1 (/home/runner/work/rustudio/rustudio/vendor/rapier3d)
+crates/rustudio-core/src/doc.rs:1085:13: warning: variable does not need to be mutable
+crates/rustudio-core/src/doc.rs:3206:9: warning: variable does not need to be mutable
+warning: `egui` (lib) generated 1 warning
+    Checking egui-wgpu v0.36.2 (/home/runner/work/rustudio/rustudio/vendor/egui-wgpu)
+crates/rustudio-core/src/assets.rs:523:4: warning: function `note_refused` is never used
+warning: `rustudio-core` (lib) generated 4 warnings (run `cargo fix --lib -p rustudio-core` to apply 3 suggestions)
+   Compiling rustudio-engine v0.7.0 (/home/runner/work/rustudio/rustudio/crates/rustudio-engine)
+    Checking rustudio-render v0.7.0 (/home/runner/work/rustudio/rustudio/crates/rustudio-render)
+    Checking tungstenite v0.30.0
+    Checking egui_dock v0.21.1 (/home/runner/work/rustudio/rustudio/vendor/egui_dock)
+vendor/rapier3d/src/geometry/contact_pair.rs:550:5: warning: missing documentation for a method
+crates/rustudio-render/src/highlight.rs:415:18: warning: unused variable: `h`: help: if this is intentional, prefix it with an underscore: `_h`
+    Checking egui-winit v0.36.2
+crates/rustudio-render/src/highlight.rs:292:5: warning: type `render::Mesh` is more private than the item `HighlightPass::draw`: method `HighlightPass::draw` is reachable at visibility `pub`
+crates/rustudio-render/src/render.rs:8722:15: warning: function `ball_outline_points` is never used
+warning: `rapier3d` (lib) generated 1 warning
+    Checking rustudio-physics v0.7.0 (/home/runner/work/rustudio/rustudio/crates/rustudio-physics)
+    Checking eframe v0.36.2
+crates/rustudio-physics/src/solver/joints.rs:29:19: warning: unused import: `ctype`
+warning: `rustudio-render` (lib) generated 3 warnings (run `cargo fix --lib -p rustudio-render` to apply 1 suggestion)
+   Compiling rustudio v0.7.0 (/home/runner/work/rustudio/rustudio)
+crates/rustudio-physics/src/physics_joints.rs:276:13: warning: variable does not need to be mutable
+crates/rustudio-physics/src/physics.rs:1314:5: warning: type `SjCache` is more private than the item `physics::Physics::sj_cache`: field `physics::Physics::sj_cache` is reachable at visibility `pub(crate)`
+crates/rustudio-physics/src/client_joints.rs:633:4: warning: function `find_rigs` is never used
+crates/rustudio-physics/src/physics.rs:1328:5: warning: field `controller` is never read
+crates/rustudio-physics/src/physics_client.rs:66:19: warning: method `physics_mut` is never used
+crates/rustudio-physics/src/physics.rs:3969:9: warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+warning: `rustudio-physics` (lib) generated 7 warnings (run `cargo fix --lib -p rustudio-physics` to apply 2 suggestions)
+    Checking mlua v0.12.2 (/home/runner/work/rustudio/rustudio/vendor/mlua)
+crates/rustudio-engine/src/runtime_ext.rs:2228:13: warning: unnecessary parentheses around block return value
+crates/rustudio-engine/src/domains/data_store.rs:3:29: warning: unused import: `World`
+crates/rustudio-engine/src/domains/data_store.rs:8:5: warning: unused imports: `Arc` and `Mutex`
+crates/rustudio-engine/src/domains/gui_input.rs:22:5: warning: unused import: `crate::ltypes::*`
+crates/rustudio-engine/src/domains/gui_input_path2d.rs:22:5: warning: unused import: `crate::ltypes::*`
+crates/rustudio-engine/src/globals_parity.rs:20:39: warning: unused import: `Thread`
+crates/rustudio-engine/src/dtmeta.rs:1947:37: warning: use of deprecated type alias `mlua::String`: use `mlua::LuaString` instead
+crates/rustudio-engine/src/domains/gui_input.rs:445:70: warning: use of deprecated type alias `mlua::String`: use `mlua::LuaString` instead
+crates/rustudio-engine/src/domains/assets_cloud_scene.rs:69:24: warning: use of deprecated type alias `mlua::String`: use `mlua::LuaString` instead
+crates/rustudio-engine/src/runtime_ext.rs:993:15: warning: unused variable: `lua`: help: if this is intentional, prefix it with an underscore: `_lua`
+crates/rustudio-engine/src/runtime_ext.rs:5160:65: warning: unused variable: `l`: help: if this is intentional, prefix it with an underscore: `_l`
+crates/rustudio-engine/src/runtime_ext.rs:5082:66: warning: unused variable: `l`: help: if this is intentional, prefix it with an underscore: `_l`
+crates/rustudio-engine/src/runtime_ext.rs:5484:40: warning: unused variable: `l`: help: if this is intentional, prefix it with an underscore: `_l`
+crates/rustudio-engine/src/editable_mesh.rs:707:13: warning: variable does not need to be mutable
+crates/rustudio-engine/src/editable_mesh.rs:891:8: warning: unused variable: `lua`: help: if this is intentional, prefix it with an underscore: `_lua`
+crates/rustudio-engine/src/runtime.rs:10057:12: warning: variable does not need to be mutable
+crates/rustudio-engine/src/game_avatar.rs:16:4: warning: function `anim_kind` is never used
+crates/rustudio-engine/src/game_avatar.rs:50:4: warning: function `published` is never used
+crates/rustudio-engine/src/dtmeta.rs:1110:5: warning: field `ty` is never read
+crates/rustudio-engine/src/avatar.rs:55:4: warning: function `content_of` is never used
+crates/rustudio-engine/src/avatar.rs:73:4: warning: function `asset_type_name` is never used
+crates/rustudio-engine/src/avatar.rs:109:4: warning: function `is_body_part` is never used
+crates/rustudio-engine/src/gui_walk.rs:1454:8: warning: method `content_size` is never used
+crates/rustudio-engine/src/gui_walk.rs:1497:19: warning: method `content_size` is never used
+crates/rustudio-engine/src/domains/anim_ik.rs:627:8: warning: function `controls` is never used
+crates/rustudio-engine/src/domains/players_chat_web.rs:6:5: warning: variants `Ready` and `Pending` are never constructed
+crates/rustudio-engine/src/domains/assets_cloud_web.rs:6:14: warning: variant `Json` is never constructed
+crates/rustudio-engine/src/domains/assets_cloud_web.rs:9:11: warning: constant `LUA_METHODS` is never used
+warning: `rustudio-engine` (lib) generated 28 warnings (run `cargo fix --lib -p rustudio-engine` to apply 13 suggestions)
+    Checking rustudio-profiler-ui v0.7.0 (/home/runner/work/rustudio/rustudio/crates/rustudio-profiler-ui)
+    Checking rustudio-player v0.7.0 (/home/runner/work/rustudio/rustudio/crates/rustudio-player)
+crates/rustudio-player/src/play.rs:3495:13: warning: variable `floor_changed` is assigned to, but never used
+crates/rustudio-player/src/play.rs:3606:13: warning: unused variable: `time`: help: if this is intentional, prefix it with an underscore: `_time`
+crates/rustudio-player/src/play.rs:3513:13: warning: value assigned to `floor_changed` is never read
+crates/rustudio-player/src/play.rs:4268:26: warning: variable does not need to be mutable
+crates/rustudio-player/src/emote_wheel.rs:23:5: warning: fields `asked` and `tx` are never read
+crates/rustudio-player/src/play.rs:71:5: warning: fields `landed_for`, `hum_mode_left`, `wall`, `forced`, `forced_for`, and `last_move_speed` are never read
+crates/rustudio-player/src/play.rs:194:5: warning: field `local_input_edge` is never read
+warning: `rustudio-player` (lib) generated 7 warnings (run `cargo fix --lib -p rustudio-player` to apply 2 suggestions)
+src/start_page/templates.rs:21:5: warning: unused import: `std::path::PathBuf`
+src/plugin_host/mod.rs:1427:59: warning: use of deprecated type alias `mlua::String`: use `mlua::LuaString` instead
+src/anim_editor/ui_ik.rs:48:10: warning: use of deprecated method `egui::Panel::show_inside`: Renamed to `show`
+src/anim_editor/ui_ik.rs:88:10: warning: use of deprecated method `egui::CentralPanel::show_inside`: Renamed to `show`
+src/app.rs:351:25: warning: unused variable: `choices`: help: if this is intentional, prefix it with an underscore: `_choices`
+src/app.rs:2178:25: warning: unused variable: `ctx`: help: if this is intentional, prefix it with an underscore: `_ctx`
+src/selftest/gui_modal.rs:55:13: warning: variable does not need to be mutable
+src/ui_shots.rs:444:29: warning: unused variable: `reference`: help: if this is intentional, prefix it with an underscore: `_reference`
+src/app.rs:2125:7: warning: constant `HIDDEN_LIVE_INTERVAL` is never used
+src/part_drag.rs:516:12: warning: method `surface` is never used
+src/part_drag.rs:853:15: warning: function `ray_terrain_surface` is never used
+src/plugin_host/glue.rs:706:4: warning: function `pretty_bundled_name` is never used
+src/plugin_host/glue.rs:729:4: warning: function `bundled_suite_description` is never used
+src/viewport.rs:72:4: warning: function `box_corners` is never used
+src/viewport.rs:86:7: warning: constant `BOX_EDGES` is never used
+src/viewport.rs:1090:19: warning: methods `draw_box` and `draw_outline` are never used
+warning: `rustudio` (lib) generated 16 warnings (run `cargo fix --lib -p rustudio` to apply 5 suggestions)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 1m 53s
