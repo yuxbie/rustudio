@@ -5100,7 +5100,7 @@ mod client_start_order_tests {
         assert_ne!(before, "none", "no character spawned");
         press(&mut game, egui::Key::W, true);
         ptick(&mut game, 120);
-        let posed = client_string(&mut game, "local c = game.Players.LocalPlayer.Character local n = 0 for _, d in c:GetDescendants() do if d:IsA('Motor6D') and d.Transform ~= CFrame.new() then n += 1 end end local names = {} for _, d in c:GetDescendants() do if d:IsA('Motor6D') then table.insert(names, d.Name) end end _G.out = tostring(c:FindFirstChild('Animate') ~= nil) .. ':' .. n .. ' motors=' .. table.concat(names, ',') .. ' state=' .. tostring(c.Humanoid:GetState())");
+        let posed = client_string(&mut game, "local c = game.Players.LocalPlayer.Character local n = 0 for _, d in c:GetDescendants() do if (d:IsA('Motor6D') or d:IsA('AnimationConstraint')) and d.Transform ~= CFrame.new() then n += 1 end end local names = {} for _, d in c:GetDescendants() do if d:IsA('Motor6D') or d:IsA('AnimationConstraint') then table.insert(names, d.Name) end end _G.out = tostring(c:FindFirstChild('Animate') ~= nil) .. ':' .. n .. ' motors=' .. table.concat(names, ',') .. ' state=' .. tostring(c.Humanoid:GetState())");
         assert!(posed.starts_with("true:") && !posed.starts_with("true:0 "), "Animate did not pose the joints while walking: {posed}");
         press(&mut game, egui::Key::W, false);
         let after = client_string(&mut game, xz);

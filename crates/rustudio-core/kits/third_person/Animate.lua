@@ -8,7 +8,7 @@ local root = character:WaitForChild("HumanoidRootPart")
 local function joint(...)
 	for _, name in { ... } do
 		for _, d in character:GetDescendants() do
-			if d:IsA("Motor6D") and d.Name == name then
+			if (d:IsA("Motor6D") or d:IsA("AnimationConstraint")) and d.Name == name then
 				return d
 			end
 		end
