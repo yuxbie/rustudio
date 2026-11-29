@@ -16,7 +16,6 @@ include!("build/source_claims.rs");
 
 const CLAIMERS: &[(&str, &[&str])] = &[
     ("pages", &["domains/pages"]),
-    ("web_social", &["domains/web_social"]),
     ("avatar", &["domains/avatar"]),
     ("data", &["domains/data"]),
     ("anim", &["domains/anim"]),

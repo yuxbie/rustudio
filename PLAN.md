@@ -38,10 +38,10 @@ Legend: [x] done, [ ] todo, (S/M/L) rough size. "Done when" is the acceptance te
 - [x] Game Settings reduced to a local skeleton (Basic Info, World, Security) with the local secrets store
 - [x] `Document.cloud` / `CloudOrigin` removed from core; cross-place teleport download removed
 - [x] Character builder (Roblox outfits/friends/search) removed
-- [ ] (S) Delete `src/cloud_ui.rs` and every `Editor.cloud` use (studio_actions, studio_ribbon, ui_shots, studio_hooks, file_sync)
-- [ ] (S) Remove dead menu entries (Toolbox, Asset Manager, Manage Plugins, Publish, Team Create) in `studio_ui.rs` menus and `action_state`
+- [x] (S) Delete `src/cloud_ui.rs` and every `Editor.cloud` use (studio_actions, studio_ribbon, ui_shots, studio_hooks, file_sync)
+- [x] (S) Remove dead menu entries (Toolbox, Asset Manager, Manage Plugins, Publish, Team Create) in `studio_ui.rs` menus and `action_state`
 - [ ] (M) File Sync: drop live (Team Create) paths: `live_watch`, commits, drafts, `LiveActivity`
-- [ ] (S) Delete `PendingAction::OpenCloud`, `restart` cloud branch, `live_*` shims in cloud_ui
+- [x] (S) Delete `PendingAction::OpenCloud`, `restart` cloud branch, `live_*` shims in cloud_ui
 - [ ] (S) `update.rs` self-update: point at our own releases or remove
 - [ ] (M) Real Game Settings pages for our engine (World physics, Players, Rendering, Network, Data, Publishing)
 Done when: no `cloud`, `toolbox`, `plugin_store`, `team_create` identifiers remain in `src/`.
@@ -49,7 +49,7 @@ Done when: no `cloud`, `toolbox`, `plugin_store`, `team_create` identifiers rema
 ## Phase 2: engine domains (crates/rustudio-engine)
 - [x] `web_social*` (Marketplace, Social, Teleport, Group, Moderation, Ads) replaced by a no-op stub
 - [x] DataStore / MessagingService / AssetService / Players web / avatar web answer "not available" via `core::offline`
-- [ ] (S) Delete the `web_social` stub and unregister it (`domains/mod.rs`, `runtime.rs`, `play_teleport.rs`, `security.rs`)
+- [x] (S) Delete the `web_social` stub and unregister it (`domains/mod.rs`, `runtime.rs`, `play_teleport.rs`, `security.rs`)
 - [ ] (M) Delete `assets_cloud_web`, `avatar_web`, `players_chat_web`, `data_messaging` web code; keep only what has a local meaning
 - [ ] (M) DataStore: provider interface and local backend (Phase 8)
 - [ ] (M) Players: no Roblox identity (user ids, thumbnails, friends, groups, badges, GamePasses); local profile and optional auth provider

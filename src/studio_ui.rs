@@ -212,14 +212,7 @@ pub const FILE: &[M] = &[
     S,
     I("Save to File", "", "save"),
     I("Save to File As", "Ctrl+Shift+S", "save_as"),
-    I("Save to Roblox", "", "save_roblox"),
-    I("Save to Roblox As", "", "save_roblox_as"),
     S,
-    I("Publish", "Alt+P", "publish"),
-    I("Publish As", "", "publish_as"),
-    I("Manage Audience", "", "manage_audience"),
-    S,
-    I("Experience Settings", "", "experience_settings"),
     I("Avatar Settings", "", "avatar_settings"),
     I("Open Configs", "", "open_configs"),
     S,
@@ -298,11 +291,9 @@ pub const VIEW: &[M] = &[
 ];
 
 pub const PLUGINS: &[M] = &[
-    I("Manage Plugins", "", "manage_plugins"),
     I("Plugins Folder", "", "plugins_folder"),
     S,
     I("Save as Local Plugin", "", "save_local_plugin"),
-    I("Publish as Plugin", "", "publish_plugin"),
 ];
 
 pub const TEST: &[M] = &[
@@ -341,13 +332,11 @@ pub const TEST: &[M] = &[
 ];
 
 pub const WINDOW: &[M] = &[
-    I("Toolbox", "", "toolbox"),
     I("File Sync", "", "file_sync"),
     I("Properties", "", "panel_properties"),
     I("Explorer", "Alt+X", "panel_explorer"),
     I("Output", "", "panel_output"),
     I("Activity History", "", "activity_history"),
-    I("Asset Manager", "", "asset_manager"),
     I("Insert Object", "", "insert_object"),
     S,
     Sub("3D", &[
