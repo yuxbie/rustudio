@@ -1017,55 +1017,8 @@ fn acr_bytes(pack: u64, rep: usize) -> Result<Vec<u8>, String> {
     if let Ok(b) = std::fs::read(&path) {
         return Ok(b);
     }
-    use std::io::Read;
-    let agent = rustudio_core::offline::agent();
-    let body = format!(
-        "[{{\"assetId\":{pack},\"contentRepresentationPriorityList\":\"{list}\",\
-         \"doNotFallbackToBaselineRepresentation\":\"true\",\"assetType\":\"TexturePack\",\"requestId\":\"0\"}}]"
-    );
-    let location = |text: &str| -> Option<String> {
-        let v: serde_json::Value = serde_json::from_str(text).ok()?;
-        v.pointer("/0/location")?.as_str().map(str::to_string)
-    };
-    // Anonymous first (Studio's own packs are public); a MaterialVariant's
-    // pack is usually served only to signed-in accounts (401 anonymously),
-    // so then ask as the session does, in the open place's context.
-    let mut r = agent
-        .post("https://assetdelivery.roblox.com/v1/assets/batch")
-        .header("Content-Type", "application/json")
-        .send(body.as_str())
-        .map_err(|e| format!("pack {pack} ktx2: {e}"))?;
-    let mut text = r.body_mut().read_to_string().map_err(|e| format!("pack {pack} ktx2: {e}"))?;
-    let mut loc = location(&text);
-    if loc.is_none() && rustudio_core::assets::wait_for_session(std::time::Duration::from_secs(30)) {
-        let session = rustudio_core::assets::session_client()
-            .and_then(|c| Some(c.lock().ok()?.as_ref()?.session.downloader()));
-        if let Some(session) = session {
-            let place = rustudio_core::offline::session::PLACE_CONTEXT.load(Ordering::Relaxed).to_string();
-            let extra: Vec<(&str, &str)> = if place != "0" { vec![("Roblox-Place-Id", place.as_str())] } else { Vec::new() };
-            match session.post_csrf_with("https://assetdelivery.roblox.com/v1/assets/batch", "application/json", body.as_bytes(), &extra) {
-                Ok((_, t)) => { loc = location(&t); text = t; }
-                Err(e) => text = e.to_string(),
-            }
-        }
-    }
-    let loc = loc.ok_or_else(|| format!("pack {pack} ktx2: no location ({})", text.chars().take(120).collect::<String>()))?;
-    let mut r = agent.get(&loc).header("Accept-Encoding", "gzip").call().map_err(|e| format!("pack {pack} ktx2: {e}"))?;
-    let mut bytes = Vec::new();
-    r.body_mut().with_config().limit(64 << 20).reader().read_to_end(&mut bytes).map_err(|e| e.to_string())?;
-    if bytes.starts_with(&[0x1f, 0x8b]) {
-        let mut out = Vec::new();
-        flate2::read::GzDecoder::new(&bytes[..]).read_to_end(&mut out).map_err(|e| e.to_string())?;
-        bytes = out;
-    }
-    if !bytes.starts_with(KTX2_MAGIC) {
-        return Err(format!("pack {pack} ktx2: not a KTX2 file"));
-    }
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(&path, &bytes);
-    Ok(bytes)
+    let _ = list;
+    Err(format!("pack {pack}: remote material packs are not available"))
 }
 
 const KTX2_MAGIC: &[u8] = b"\xabKTX 20\xbb\r\n\x1a\n";
