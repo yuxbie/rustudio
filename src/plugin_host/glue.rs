@@ -480,14 +480,6 @@ impl Editor {
         // --plugin / --plugins-dir / --no-plugins, once the place is open.
         if !self.harness.plugins_started {
             self.harness.plugins_started = true;
-            // Studio is signed in before plugins run (GetStudioUserId, the
-            // installed list): a --no-ui run lets the session check answer
-            // first, as Play's start does (at most 10 s).
-            if self.harness.run.no_ui {
-                for (level, text) in self.game.account.settle_for_play(std::time::Duration::from_secs(10), false) {
-                    self.push_log(level, text);
-                }
-            }
             if self.harness.no_plugins {
                 self.plugins.set_enabled(false);
             } else {
@@ -527,18 +519,7 @@ impl Editor {
         // Plugin GUI / viewport input since the last tick (widgets_ui.rs).
         self.plugin_ui.dt = dt as f32;
         let ui_flush = self.prepare_plugin_ui_flush();
-        // (Before the session check answers: the cached signed-in profile, as
-        // the plugin store uses; Studio has the id before plugins run.)
-        let uid = self.game.account.user_id().unwrap_or_else(|| {
-            static FALLBACK_UID: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
-            *FALLBACK_UID.get_or_init(|| {
-                if std::env::var_os("RUSTUDIO_NO_SESSION").is_some() {
-                    0
-                } else {
-                    0
-                }
-            })
-        });
+        let uid = 0u64;
         super::settings::set_user_id(uid);
         // Plugin.GridSize / GetJoinMode read the editor's toolbar settings
         // (Play keeps them current while it runs).

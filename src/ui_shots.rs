@@ -130,7 +130,6 @@ impl UiShots {
         }
         shots.push(("explorer".into(), Show::Plain));
         shots.push(("test-dropdown".into(), Show::Click("test.type")));
-        shots.push(("account-menu".into(), Show::Click("account")));
         let _ = std::fs::create_dir_all(&dir);
         UiShots { dir, shots, i: 0, t: 0, queue: Vec::new(), asked: false, rects: Default::default(), view_baseline: None, done: false }
     }
@@ -417,7 +416,7 @@ impl Editor {
                     info.insert("anchor".into(), rect_json(*r));
                 }
             }
-            for k in ["test.type", "account", "explorer.search", "props.panel", "output.panel", "brick.popup", "color.dialog", "props.slider", "props.spin"] {
+            for k in ["test.type", "explorer.search", "props.panel", "output.panel", "brick.popup", "color.dialog", "props.slider", "props.spin"] {
                 if let Some(r) = self.ui_rects.get(k) {
                     info.insert(k.into(), rect_json(*r));
                 }

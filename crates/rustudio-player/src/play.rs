@@ -2084,7 +2084,7 @@ impl Game {
         // custom clips (game_avatar.rs).
         if rig_type == RigType::R15 && starter.is_none() {
             let rules = rustudio_engine::game_avatar::rules(&self.doc);
-            let mut packs = Vec::new();
+            let mut packs: Vec<(String, u64, Vec<u8>)> = Vec::new();
             for (kind, id) in &rules.overrides {
                 packs.retain(|p| &p.0 != kind);
                 if *id > 0 {

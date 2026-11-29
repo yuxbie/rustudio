@@ -385,11 +385,6 @@ impl Editor {
             }
             "save" => self.save(),
             "save_as" => self.save_as(),
-            "account" => self.game.account.open = true,
-            "add_account" => {
-                self.game.account.open = true;
-                self.game.account.adding = true;
-            }
             "experience_settings" => self.open_game_settings(),
             a if a.starts_with("experience_settings:") => {
                 if let Some(p) = crate::game_settings_ui::SettingsPage::parse(&a["experience_settings:".len()..]) {
