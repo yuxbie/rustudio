@@ -1,0 +1,76 @@
+/dev/root       145G   46G  100G  32% /
+Mem:           15983        1737        5712          47        8925       14245
+test studio_drags_through_the_editor ... FAILED
+
+failures:
+
+thread 'studio_drags_through_the_editor' (5314) panicked at tests/drag_parity.rs:17:5:
+self-test exited with exit status: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p rustudio --test drag_parity`
+     Running tests/duplicate_drag.rs (target/debug/build/rustudio/817fab0b22ab0bc6/out/duplicate_drag-817fab0b22ab0bc6)
+
+running 1 test
+test duplicate_during_drag_moves_the_selection ... FAILED
+
+failures:
+
+thread 'duplicate_during_drag_moves_the_selection' (5322) panicked at tests/duplicate_drag.rs:19:5:
+self-test exited with exit status: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p rustudio --test duplicate_drag`
+     Running tests/menu_bounds.rs (target/debug/build/rustudio/73630ad177baf430/out/menu_bounds-73630ad177baf430)
+
+running 2 tests
+test studio_settings_persist_across_restart_and_take_effect ... FAILED
+
+failures:
+
+thread 'studio_settings_persist_across_restart_and_take_effect' (5333) panicked at tests/studio_settings.rs:23:9:
+write: self-test exited with exit status: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p rustudio --test studio_settings`
+     Running tests/ui_glyphs.rs (target/debug/build/rustudio/e761f6f88c3a645c/out/ui_glyphs-e761f6f88c3a645c)
+
+running 1 test
+test ui_literals_use_bundled_glyphs ... FAILED
+
+failures:
+
+thread 'ui_literals_use_bundled_glyphs' (5341) panicked at tests/ui_glyphs.rs:118:5:
+Missing bundled UI glyphs:
+✕ (U+2715) {"src/start_page.rs:103"}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+
+error: test failed, to rerun pass `-p rustudio --test ui_glyphs`
+     Running unittests src/lib.rs (target/debug/build/rustudio-core/152abb7ddea4942e/out/rustudio_core-152abb7ddea4942e)
+
+running 218 tests
+test profiler::tests::nested_scopes_frames_counters_and_tree ... FAILED
+test profiler::tests::overhead ... ignored
+test profiler::tests::per_frame_stats_gpu_passes_and_categories ... ok
+test profiler::tests::rate_counter_is_per_second ... ok
+thread 'profiler::tests::nested_scopes_frames_counters_and_tree' (5481) panicked at crates/rustudio-core/src/profiler/tests.rs:100:5:
+assertion `left == right` failed
+  left: "outer"
+ right: "inner"
+test result: FAILED. 205 passed; 1 failed; 12 ignored; 0 measured; 0 filtered out; finished in 46.14s
+
+error: test failed, to rerun pass `-p rustudio-core --lib`
+     Running unittests src/lib.rs (target/debug/build/rustudio-engine/3811e60983cb4331/out/rustudio_engine-3811e60983cb4331)
+
+running 412 tests
+error: test failed, to rerun pass `-p rustudio-render --lib`
+
+Caused by:
+  process didn't exit successfully: `/home/runner/work/rustudio/rustudio/target/debug/build/rustudio-render/0d75e246510dfe40/out/rustudio_render-0d75e246510dfe40` (signal: 11, SIGSEGV: invalid memory reference)
