@@ -1,0 +1,43 @@
+name: update-lock
+
+on:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++ pkg-config \
+            libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev libssl-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+          shared-key: check
+      - name: Update patched crates
+        shell: bash
+        run: |
+          for c in cookie url zstd zstd-safe heapless; do
+            cargo update -p "$c" || echo "skip $c"
+          done
+          git diff --stat Cargo.lock | tail -1
+      - name: Verify
+        run: cargo check --workspace --message-format short
+        shell: bash
+      - name: Commit lock file
+        shell: bash
+        run: |
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add Cargo.lock
+          git diff --cached --quiet || git commit -qm "Update Cargo.lock for security advisories"
+          git push
