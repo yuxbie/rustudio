@@ -1,93 +1,150 @@
-# Roblox-free rustudio: removal plan
+# Roblox-free rustudio: master plan
 
-Goal: a standalone game engine and editor whose UI, workflow and scripting API match Roblox Studio 1:1,
-with no dependency on Roblox services, content, assets or branding. Games made with it are our own.
+Goal: a standalone game engine and editor. UI, workflow and scripting API match Roblox Studio 1:1.
+No Roblox services, content, assets, protocol or branding. People build their own games with it and
+ship them anywhere (Steam, itch, web, own servers).
 
-Decisions
-- Keep `rbx_dom_weak`, `rbx_reflection`, `rbx_types` as the internal DOM and class catalog.
-- Keep the Studio-style API (Instance, Part, Workspace, Players, ...) and the Luau VM.
-- No Roblox login, cloud, marketplace, Team Create or telemetry.
-- CI: `.github/workflows/build.yml` runs `cargo check` with a cargo/target cache; release build on demand.
+Legend: [x] done, [ ] todo, (S/M/L) rough size. "Done when" is the acceptance test of a phase.
 
-Legend: [x] done, [ ] todo
+## Principles
+- Keep the Studio-like API (Instance, Part, Workspace, Players, Humanoid, ...) and the Luau VM.
+- Keep `rbx_dom_weak` / `rbx_reflection` as the internal DOM until Phase 6.
+- Nothing talks to a remote service by default. Every online feature is opt-in and provider-based.
+- Local first: a single-player game works with zero setup, saves to the player's machine.
+- CI is the compiler: push, read `check.log` from branch `ci-log`, fix, repeat (about 3 minutes per loop).
 
-## Phase 0: tooling
-- [x] Fork imported into yuxbie/rustudio, upstream history dropped, licenses kept
-- [x] GitHub Actions workflow with `rust-cache` (cache-on-failure), system deps (libudev etc.)
-- [x] CI publishes `check.log` to the `ci-log` branch for fast error loops
-- [x] `cargo check --workspace` green after stage 5
+## Status snapshot
+- CI: `cargo check --workspace` green, cached (Swatinem/rust-cache), log published to `ci-log`.
+- Removed: Toolbox, Plugin Store, Asset Manager, account/cloud/join UI, MCP tools, Team Create, character builder,
+  `rustudio-account` and `rustudio-net` crates, Roblox Start Page and Experience Settings, Document.cloud.
+- Left: `rbxasset://` 219, `rbxassetid://` 111, `rbxtemp://` 58, `rbxthumb://` 8, `roblox.com` 70 strings,
+  170 files mentioning "roblox", studio content download, Roblox-owned default content, `core/offline.rs` stubs.
+- Code health (see docs/CODEBASE-AUDIT.md): 337k lines, 55 files over 1500 lines, 1320 numeric literals that look
+  like asset/place ids, 312 `RUSTUDIO_*` env switches, about 2500 `.unwrap()`, flat `src/` with 56 top-level files.
 
-## Phase 1: UI and services layer (src/)
-- [x] Remove Toolbox panel and its tab, drag-drop into Explorer/viewport, CLI
-- [x] Remove Plugin Store (Manage Plugins, publish, local save) and its permission prompts
-- [x] Remove account UI, cloud (Open/Save to Roblox), join UI, Team Create live modules
-- [x] Remove Asset Manager panel and ribbon/menu wiring
-- [x] Remove MCP server, bridge and Roblox upload tools (kept only project/tree helpers used by File Sync)
-- [x] Remove self-tests for account and cloud
-- [x] Remove CLI flags `--team-create`, `--open-roblox`, `--roblox-picker`, `--local-copy`
-- [x] Replace cloud layer with an inert shim (`src/cloud_ui.rs`) so the rest compiles
-- [x] Rewrite Start Page: local only (New, Open file, Recent), drop Experiences/Groups/Shared lists
-- [x] Rewrite Experience Settings as local game settings (own fields, no Roblox web), keep `secrets` helpers
-- [ ] Remove `cloud_ui.rs` shim (now only inert Editor methods and fields; its Roblox types go with the account crate) and every `Editor.cloud` use (game_settings_ui, start_page, studio_actions, studio_ribbon, viewport, studio_hooks)
-- [x] Remove `Document.cloud` / `CloudOrigin` from core, `PendingAction::OpenCloud`, `restart` cloud branch
-- [x] Remove Save/Publish to Roblox actions, Team Create and Collaborate ribbon buttons
-- [ ] Remove remaining dead menu items (Toolbox, Asset Manager, Manage Plugins entries in studio_ui menus)
-- [ ] Remove File Sync live (Team Create) paths: `live_watch`, commits, drafts, `LiveActivity`
-- [ ] Delete `src/update.rs` self-update from Roblox-hosted/upstream releases if it points there; add own update channel or none
-- [x] Delete `group_icons.rs` (thumbnail fetch) and `start_page/group_cache.rs`
+## Phase 0: tooling [done]
+- [x] Fork imported, licenses kept (MIT/Apache); upstream history dropped
+- [x] GitHub Actions: cached `cargo check`, release job on demand, system deps (libudev etc.)
+- [x] `ci-log` branch with `check.log`; fast error loop without a local toolchain
+- [ ] (S) Add `cargo test --workspace --no-run` job so tests keep compiling (several test files still name removed items)
+- [ ] (S) Add clippy and rustfmt jobs (non-blocking at first)
+- [ ] (S) Windows and macOS `cargo check` jobs
 
-- [x] Cross-place teleport download removed (play_teleport only reuses the open place)
-
-- [x] Character builder (Roblox outfits/friends/search) removed; plugin model upload (SaveSelectedToRoblox) returns an error
-- [ ] Delete `core/offline.rs` once nothing names its types (Client, Session, Downloader, data, assets_cloud, characters, avatar)
+## Phase 1: editor UI and services layer (src/)
+- [x] Toolbox, Plugin Store, account UI, cloud UI, join UI, Asset Manager, MCP server and Roblox upload tools removed
+- [x] Team Create live modules, Save/Publish to Roblox, Collaborate and Team Create ribbon buttons removed
+- [x] CLI flags `--team-create`, `--open-roblox`, `--roblox-picker`, `--local-copy` removed
+- [x] Start Page rewritten local-only (New, Open File, Open Folder, Recent)
+- [x] Game Settings reduced to a local skeleton (Basic Info, World, Security) with the local secrets store
+- [x] `Document.cloud` / `CloudOrigin` removed from core; cross-place teleport download removed
+- [x] Character builder (Roblox outfits/friends/search) removed
+- [ ] (S) Delete `src/cloud_ui.rs` and every `Editor.cloud` use (studio_actions, studio_ribbon, ui_shots, studio_hooks, file_sync)
+- [ ] (S) Remove dead menu entries (Toolbox, Asset Manager, Manage Plugins, Publish, Team Create) in `studio_ui.rs` menus and `action_state`
+- [ ] (M) File Sync: drop live (Team Create) paths: `live_watch`, commits, drafts, `LiveActivity`
+- [ ] (S) Delete `PendingAction::OpenCloud`, `restart` cloud branch, `live_*` shims in cloud_ui
+- [ ] (S) `update.rs` self-update: point at our own releases or remove
+- [ ] (M) Real Game Settings pages for our engine (World physics, Players, Rendering, Network, Data, Publishing)
+Done when: no `cloud`, `toolbox`, `plugin_store`, `team_create` identifiers remain in `src/`.
 
 ## Phase 2: engine domains (crates/rustudio-engine)
-- [x] Replace `web_social*` (Marketplace, Social, Teleport, Group, Moderation, Ads, ...) with a no-op stub
-- [ ] Delete the `web_social` stub and unregister it from `domains/mod.rs`, `runtime.rs`, `play_teleport.rs`, `security.rs`
-- [x] DataStore/MessagingService/AssetService/Players web/avatar web now answer "not available" through `core::offline`
-- [ ] DataStoreService / OrderedDataStore / MemoryStore: local on-disk backend only (keep `data_local`, `data_memory`), drop cloud backend and `data_messaging` (MessagingService)
-- [ ] `assets_cloud_web`, `avatar_web`, `players_chat_web`: delete; Players avatar/appearance becomes local
-- [ ] Remove Roblox identity assumptions: user ids from login, `GetUserThumbnailAsync`, friends, groups, badges, `GamePassService`
-- [ ] HttpService: keep generic HTTP (ureq), drop Roblox-specific allow-lists and auth injection
-- [x] Replace `rustudio_account` use in `avatar.rs`, `game_avatar.rs` and player crate (`rustudio-player/account.rs`)
+- [x] `web_social*` (Marketplace, Social, Teleport, Group, Moderation, Ads) replaced by a no-op stub
+- [x] DataStore / MessagingService / AssetService / Players web / avatar web answer "not available" via `core::offline`
+- [ ] (S) Delete the `web_social` stub and unregister it (`domains/mod.rs`, `runtime.rs`, `play_teleport.rs`, `security.rs`)
+- [ ] (M) Delete `assets_cloud_web`, `avatar_web`, `players_chat_web`, `data_messaging` web code; keep only what has a local meaning
+- [ ] (M) DataStore: provider interface and local backend (Phase 8)
+- [ ] (M) Players: no Roblox identity (user ids, thumbnails, friends, groups, badges, GamePasses); local profile and optional auth provider
+- [ ] (S) HttpService: keep generic HTTP; drop Roblox allow-lists, headers and the Roblox user agent leftovers
+- [ ] (M) MarketplaceService / TeleportService / BadgeService / SocialService: keep the class names only as inert API stubs or remove
+Done when: `rustudio-engine` has no `roblox`, `rbx*://` or `core::offline` references.
 
 ## Phase 3: network and account crates
-- [x] Delete `crates/rustudio-account` (OAuth, `.ROBLOSECURITY`, Open Cloud, catalog, publish)
-- [x] Delete `crates/rustudio-net` (matchmaker, QUIC `RbxTransport`, RUPP, CloudEdit, session crypto)
-- [x] Remove their workspace entries and dependencies; drop unused deps (`rustls` vendor patch, `tungstenite` if unused)
-- [ ] Design our own multiplayer later (separate project; not Roblox protocol compatible)
+- [x] `rustudio-account` and `rustudio-net` deleted, workspace and Cargo deps cleaned
+- [x] Inert stand-ins in `core/offline.rs` so the asset loader and domains compile
+- [ ] (M) Delete `core/offline.rs`: remove the dead download scheduler, `Client`/`Session`/`Downloader`, rbxthumb and product-info fetchers from `core/assets.rs`
+- [ ] (S) Delete `player/account.rs` stub and `game.account` once the Account window and Players use no session
+Done when: `grep -r "offline::" crates src` returns nothing.
 
-## Phase 4: content and assets
-- [ ] Remove `core/studio_content.rs` download from `setup.rbxcdn.com` and `--install-studio-content`
-- [ ] Remove `RUSTUDIO_STUDIO_DIR` / `default_scripts::studio_dir()` coupling (properties, panels, selftest, player)
-- [ ] Replace Roblox-owned content with our own or openly licensed: fonts, meshes, textures, sounds, terrain colors, `studs.dds`, sky/skybox
-- [ ] Replace default scripts: PlayerModule/camera/controls, animate, health, chat; rewrite from scratch
-- [ ] Replace default characters (R6/R15 `.rbxm`) with our own rigs
-- [ ] Remove `assets/legacy-content.tsv` and `ReflectionMetadata.xml` dependence on Roblox Studio files; generate our own metadata
-- [ ] Delete `CREDITS.md` entries for Roblox content; add credits for replacements
-- [x] Core asset loader network layer cut: remote downloads return "unavailable" through inert `core::offline` stand-ins
-- [ ] Core asset loader (`core/assets.rs`): delete the dead download scheduler, rbxthumb/product-info fetchers; local files only (project assets, embedded defaults)
+## Phase 4: content and character system
+- [ ] (S) Remove `core/studio_content.rs` download (setup.rbxcdn.com), `--install-studio-content`, `RUSTUDIO_STUDIO_DIR`
+- [ ] (L) Own default content: fonts, textures, sounds, terrain colours, sky, `studs` texture, particles (own or CC0, credited)
+- [ ] (L) Own character system: blocky rig, own meshes, own animations (idle, walk, run, jump, fall, climb, swim)
+- [ ] (M) Own default scripts: Animate, controls, camera, health, respawn (rewritten, Humanoid API kept)
+- [ ] (M) Own in-game GUI set (optional, replaceable): chat, player list, health bar, backpack, emote menu, top bar; `StarterGui:SetCoreGuiEnabled` kept
+- [ ] (S) Remove Roblox avatar/catalog loading (`GetCharacterAppearanceAsync`, HumanoidDescription from web); description stays local
+- [ ] (S) Delete `assets/legacy-content.tsv`, Roblox `ReflectionMetadata.xml` dependence, `CREDITS.md` Roblox entries
+Done when: a fresh checkout runs with no downloaded content and no Roblox-owned file.
 
-## Phase 5: URI schemes, formats, naming
-- [ ] Introduce own asset URI scheme (for example `asset://`, `assetid://` -> local asset table) and `rbxtemp://` equivalent
-- [ ] Replace `rbxasset://` (224 uses), `rbxassetid://` (132), `rbxtemp://` (58), `rbxthumb://` (8), `rbxlocaltheme://` (11)
-- [ ] Define our own scene/project format (`.scene`); keep `.rbxl/.rbxm` import only as an optional converter or drop it
-- [ ] Keep Rojo-style `*.project.json` only if we adopt it for ourselves; otherwise rename
-- [ ] Remove `api-dump.json` dependence: own class/property catalog generated from our engine
-- [ ] Move `mechanics.json` numbers that are Roblox measurements into our own tunables
-- [ ] Rename crates, binary and strings: no "Roblox", "Studio" or `rbx` in user-facing text or paths
-- [ ] Replace icons, logo, window title, installers (`tools/linux|macos|windows`) with our own branding
-- [ ] Rewrite README, docs (`UI-PARITY.md`, `TEAMCREATE.md`, `PROTOCOL.md`, `BUILTIN_PLUGINS.md`); drop Roblox screenshots
+## Phase 5: asset URI scheme and asset pipeline
+- [ ] (S) Decide the scheme: `asset://relative/path` (project files) and `assetid://N` (manifest id), drop `rbx*://`
+- [ ] (M) Replace `rbxasset://` (219), `rbxassetid://` (111), `rbxtemp://` (58), `rbxthumb://` (8), `rbxlocaltheme://`
+- [ ] (M) Asset manifest: ids map to project files; import pipeline for images, meshes (FBX/OBJ/GLB), audio, fonts
+- [ ] (M) Asset Manager panel again, local only (import, rename, usage, unused list)
+- [ ] (S) Keep a one-way converter from `rbx*` strings in imported `.rbxl/.rbxm` files (optional, off by default)
+Done when: `grep -rE "rbx(asset|assetid|temp|thumb)://" crates src` is empty.
 
-## Phase 6: plugins and scripting
-- [ ] Keep Plugin API host (Studio-like), remove Roblox permission/store assumptions
-- [ ] Rename Roblox-specific Lua globals and services only where they expose Roblox web features
-- [ ] Rewrite built-in suite plugins that depend on Roblox services (Toolbox, Asset Manager natives, TOOLBOX_ID / ASSET_MANAGER_ID registrations)
-- [ ] Review Luau patches in `vendor/luau0-src` (Luau itself is MIT, keep)
+## Phase 6: formats, DOM, class catalog
+- [ ] (M) Own project/scene format (`.scene` + folder project), versioned, diff-friendly text option
+- [ ] (M) Decide: keep `.rbxl/.rbxm` import only, or drop. Keep Rojo-style `*.project.json` only if we adopt it for ourselves
+- [ ] (L) Replace `api-dump.json` with our own class/property catalog generated from the engine; later replace `rbx_dom_weak` if needed
+- [ ] (S) Move Roblox-measured numbers in `mechanics.json` to our own tunables file
+Done when: the engine builds and runs with our own catalog and format; Roblox formats are optional import.
 
-## Phase 7: verification and release
-- [ ] Grep gate in CI: fail if `rbx*://`, `roblox`, `rbxcdn`, `ROBLOSECURITY`, `rustudio_account|net` appear outside an allow-list (`rbx_*` crate names)
-- [ ] Offline run test: editor starts, new place, Play, save/load with network disabled
-- [ ] Self-test suite trimmed to remaining features and passing in CI
-- [ ] Release build job (Linux first), upload artifact; add Windows/macOS jobs later
-- [ ] Legal pass: confirm no Roblox-owned assets, names or logos remain; keep MIT/Apache notices for upstream and vendored crates
+## Phase 7: branding and naming
+- [ ] (S) New product name; rename crates/binary only if wanted (`rustudio` is fine as a codename)
+- [ ] (S) Remove "Roblox", "Studio", `rbx` from user-facing strings, window titles, paths, installers (`install.sh`, `tools/`)
+- [ ] (S) Own logo and icons; remove Roblox screenshots from `docs/`
+- [ ] (M) Rewrite README and docs: `UI-PARITY.md`, `STUDIO-PANELS.md`, `AUTH.md`, `TEAMCREATE.md`, `BUILTIN_PLUGINS.md`; delete the obsolete ones
+Done when: a legal read-through finds no Roblox name, asset or protocol.
+
+## Phase 8: data and storage (new, see docs/DATA-AND-SERVERS.md)
+- [ ] (M) `DataProvider` trait: Get, Set, Update (atomic, retried), Remove, List, with budgets/errors like DataStoreService
+- [ ] (M) Local provider (default): per-game folder in the OS user-data dir, atomic writes, schema version, backups
+- [ ] (S) SQLite provider (optional, for larger data)
+- [ ] (M) HTTP provider: our REST contract so any backend can implement it (own server, Supabase Edge Function, Cloud Run)
+- [ ] (M) Ready-made adapters: Supabase (PostgREST + RLS), Firebase (Firestore REST), PlayFab/Nakama later
+- [ ] (S) Keep the Roblox-like Lua API (`DataStoreService:GetDataStore`, `GetAsync`, `SetAsync`, `UpdateAsync`, `IncrementAsync`) on top of providers
+- [ ] (S) Provider choice in Game Settings and per build profile (editor, local test, release)
+- [ ] (S) Secrets rules: no service keys in the client; docs and lint that warns on embedded keys
+- [ ] (S) Steam Cloud friendly: saves in one folder, no absolute paths
+Done when: a single-player game saves and loads with no setup, and the same code runs against an HTTP provider.
+
+## Phase 9: multiplayer and servers (new)
+- [ ] (M) Single-player/offline mode is the default; networking is off unless the game enables it
+- [ ] (L) Own transport (UDP with reliability, QUIC or ENet-like) behind a `Transport` trait; WebSocket for web
+- [ ] (L) Replication on top of the existing client/server model (RemoteEvent, RemoteFunction, property replication, ownership)
+- [ ] (M) Listen server (host plays and serves) for friends/LAN; Steam relay and P2P adapter
+- [ ] (M) Dedicated server: headless build `--server`, same game code, Docker image, health endpoint, config via env
+- [ ] (M) Auth hooks: Steam ticket validation, custom JWT, anonymous guest
+- [ ] (S) Matchmaking hooks: simple lobby/room API, adapters for Steam lobbies, own backend
+- [ ] (M) Lag tools: prediction/interpolation helpers, network simulator, profiler counters
+Done when: two clients and a dedicated server play a sample game across machines.
+
+## Phase 10: build, export and publish (new)
+- [ ] (M) Export: standalone player for Windows, Linux, macOS (assets packed, scripts bundled, icon, version)
+- [ ] (M) Build profiles: dev, release; client, server, single-player
+- [ ] (M) Steam: Steamworks bindings (init, achievements, stats, cloud, overlay, rich presence), depot upload docs
+- [ ] (S) itch.io and web export notes (web later)
+- [ ] (S) Crash reporting hook and log folder per game
+Done when: a sample game exports and runs on a clean machine without the editor.
+
+## Phase 11: codebase hygiene (new, see docs/CODEBASE-AUDIT.md)
+- [ ] (M) Split giant files (runtime.rs 11k, render.rs 9k, runtime_ext.rs 8.7k, physics.rs 6.8k, play.rs 6.2k, ltypes.rs, api_stubs.rs, gui*.rs, assets.rs)
+- [ ] (M) Group the flat `src/` (56 top-level files) into modules: `editor/`, `panels/`, `plugin_host/`, `project/`, `viewport/`, `tools/`
+- [ ] (M) One `paths` module for every filesystem location; remove hardcoded `~/.local/share/rustudio`, `/home`, `/tmp` strings
+- [ ] (M) One `config` module for constants and the 312 `RUSTUDIO_*` env switches: documented, typed, default-off debug flags
+- [ ] (M) Remove magic ids (1320 numeric literals): move template/asset ids to data files or delete with the Roblox content
+- [ ] (L) Replace `.unwrap()` in non-test code with errors or `expect` with a reason (about 2500)
+- [ ] (S) Delete stale dirs: `checks/toolbox`, `checks/plugins` leftovers, `tools/fidelity` if tied to Roblox captures, `examples/` that need Roblox
+- [ ] (S) `AGENTS.md` and `docs/DEVELOPING.md` refreshed for the new layout
+Done when: no file over 3000 lines, `src/` has at most 15 top-level files, and clippy passes.
+
+## Phase 12: verification and release
+- [ ] (S) CI grep gate: fail on `rbx(asset|assetid|temp|thumb)://`, `roblox`, `rbxcdn`, `ROBLOSECURITY` outside an allow-list
+- [ ] (M) Offline test: editor starts, new place, Play, save/load, export with the network disabled
+- [ ] (M) Self-test suite pruned to remaining features and green
+- [ ] (S) Release job: Linux/Windows/macOS artifacts
+- [ ] (S) Legal pass: no Roblox-owned asset, name, logo or protocol; keep MIT/Apache notices
+
+## Suggested order
+1. Phase 1 and 2 leftovers (small, fast CI loops)  2. Phase 3 (delete offline.rs)  3. Phase 4 and 5 (content, URIs; the long part)
+4. Phase 8 (data) and Phase 11 hygiene in parallel  5. Phase 9 (multiplayer)  6. Phase 10 (export/Steam)  7. Phase 6, 7, 12
