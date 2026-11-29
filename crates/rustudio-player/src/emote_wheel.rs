@@ -63,13 +63,6 @@ impl Game {
         }
         // (slot 1-8, label, emote name for /e, asset id)
         let mut items: Vec<(u32, String, String, Option<u64>)> = Vec::new();
-        if let Some(look) = self.account.avatar() {
-            let mut eq: Vec<_> = look.emotes.iter().filter(|e| e.2 > 0).cloned().collect();
-            eq.sort_by_key(|e| e.2);
-            for (name, id, slot) in eq.into_iter().take(8) {
-                items.push((slot, name.clone(), name, Some(id)));
-            }
-        }
         if items.is_empty() {
             for (n, name) in BUILT_IN.iter().enumerate() {
                 let mut label = name.to_string();

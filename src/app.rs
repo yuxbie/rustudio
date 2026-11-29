@@ -539,17 +539,6 @@ impl RustudioApp {
         if let Some(dt) = rustudio_core::sim_clock::dt() {
             ed.game.fixed_dt = Some(dt);
         }
-        if ((ed.harness.selftest.is_none() && ed.harness.run.bench.is_none())
-            || std::env::var_os("RUSTUDIO_SESSION").is_some())
-            && std::env::var_os("RUSTUDIO_NO_SESSION").is_none()
-        {
-            // The session (login keyring) is checked in the background, for
-            // real playthroughs too (--screenshot): asset downloads and the
-            // avatar. LoadAsset at Play start waits for the check. The
-            // self-test and --bench opt in with RUSTUDIO_SESSION=1;
-            // RUSTUDIO_NO_SESSION=1 keeps any run signed out.
-            ed.game.account.restore();
-        }
         #[cfg(unix)]
         if let Ok(path) = std::env::var("RUSTUDIO_CONTROL") {
             match crate::control::Control::listen(&path) {
@@ -2364,7 +2353,7 @@ impl RustudioApp {
                 ed.harness_tick(&ctx);
                 ctx.request_repaint();
             }
-            if ed.game.account.busy() || ed.game.assets.busy() {
+            if ed.game.assets.busy() {
                 ctx.request_repaint();
             }
             self.watchdog.complete();
@@ -2604,7 +2593,6 @@ impl RustudioApp {
             || ctx.input(|i| i.pointer.any_down() || !i.keys_down.is_empty())
             || ed.harness.run.screenshot.is_some()
             || ed.harness.selftest.is_some()
-            || ed.game.account.busy()
         {
             ctx.request_repaint();
         }

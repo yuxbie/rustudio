@@ -851,16 +851,10 @@ impl Game {
             return;
         }
         self.edit_audio.stop_playback();
-        if mode == RunMode::Play {
-            for (level, text) in self.account.settle_for_play(std::time::Duration::from_secs(20), true) {
-                self.push_log(level, text);
-            }
-        }
         let mut doc = Document::from_play_dom(self.doc.dom.clone(), self.doc.title.clone());
         doc.kind = self.doc.kind;
         doc.path.clone_from(&self.doc.path);
         let cam = self.cam.clone();
-        let account = self.account.play_copy();
         let play_rig = self.play_rig;
         let play_here = self.play_here;
         let show_client = self.play_shows_client;
@@ -879,7 +873,6 @@ impl Game {
             game.doc = doc;
             game.teleport_to = teleport;
             game.cam = cam;
-            game.account = account;
             game.play_rig = play_rig;
             game.play_here = play_here;
             game.play_shows_client = show_client;

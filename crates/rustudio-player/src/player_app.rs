@@ -82,11 +82,6 @@ impl PlayerApp {
             std::env::var("RUSTUDIO_FIXED_DT").ok()?.parse::<f32>().ok()
                 .filter(|hz| *hz > 0.0).map(|hz| 1.0 / hz)
         });
-        if (run.bench.is_none() || std::env::var_os("RUSTUDIO_SESSION").is_some())
-            && std::env::var_os("RUSTUDIO_NO_SESSION").is_none()
-        {
-            game.account.restore();
-        }
         game.keep_game_settings = run.bench.is_none() && run.screenshot.is_none()
             && run.input.actions.is_empty() && run.shots.is_empty()
             && std::env::var_os("RUSTUDIO_NO_LAYOUT").is_none();

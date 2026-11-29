@@ -904,17 +904,6 @@ impl Game {
             self.log_cleared = true;
             self.log_drained = 0;
         }
-        // The local player is the signed-in account (identity and avatar),
-        // as in Studio: a session check still running at Play is waited for.
-        if mode == RunMode::Play {
-            // Wait for the signed-in user's avatar before scripts start, even
-            // when CharacterAutoLoads is false: scripts commonly call
-            // Players:GetHumanoidDescriptionFromUserId in PlayerAdded for lobby
-            // or class-preview rigs.
-            for (level, text) in self.account.settle_for_play(std::time::Duration::from_secs(20), true) {
-                self.push_log(level, text);
-            }
-        }
         let two = mode == RunMode::Play;
         // From before any script runs until the session ends: no local files
         // as place content (assets::place_content_allowed).
@@ -1118,7 +1107,6 @@ impl Game {
             .flatten()
         {
             w.groups = groups.clone();
-            w.avatar = self.account.avatar().cloned();
         }
         physics.groups = groups;
         self.play = Some(PlaySession {
@@ -1429,11 +1417,11 @@ impl Game {
     /// The local player's name: the signed-in account's, as in Studio; offline
     /// Studio's "Player" when signed out.
     pub fn player_name(&self) -> String {
-        self.account.names().map_or_else(|| mech::PLAYER_NAME.to_string(), |n| n.0)
+        mech::PLAYER_NAME.to_string()
     }
 
     fn player_display_name(&self) -> String {
-        self.account.names().map_or_else(|| mech::PLAYER_NAME.to_string(), |n| n.1)
+        mech::PLAYER_NAME.to_string()
     }
 
     /// Creates Players.Player1 on the server with Backpack and PlayerGui
@@ -1452,23 +1440,8 @@ impl Game {
             InstanceBuilder::new("Player")
                 .with_name(self.player_name())
                 .with_property("DisplayName", self.player_display_name())
-                .with_property("UserId", self.account.user_id().unwrap_or(1) as i64),
+                .with_property("UserId", 1i64),
         );
-        // Signed in: the account's AccountAge, verified badge and membership,
-        // as a signed-in Studio's Play gives its local player (players_chat).
-        if let Some(uid) = self.account.user_id() {
-            let id = rustudio_engine::runtime::domains::players_chat::account_identity(uid as i64, std::time::Duration::from_secs(5));
-            if let (Some(id), Some(inst)) = (id, self.doc.dom.get_by_ref_mut(player)) {
-                inst.properties.insert(ustr("AccountAge"), Variant::Int32(id.account_age));
-                inst.properties.insert(ustr("HasVerifiedBadge"), Variant::Bool(id.verified));
-                // Enum.MembershipType: None 0, Premium 4.
-                inst.properties.insert(
-                    ustr("MembershipType"),
-                    Variant::Enum(rbx_dom_weak::types::Enum::from_u32(if id.premium { 4 } else { 0 })),
-                );
-                inst.properties.insert(ustr("CharacterAppearanceId"), Variant::Int64(uid as i64));
-            }
-        }
         // The Player takes StarterPlayer's camera and control settings (Roblox docs, StarterPlayer).
         if let Some(sp) = self.doc.find_child(root, "StarterPlayer") {
             for (from, to) in mech::STARTER_PLAYER_TO_PLAYER {
@@ -2077,14 +2050,6 @@ impl Game {
                     })
                     .unwrap_or((0, 0));
                 self.info(format!("Character body: {parts} parts, {meshes} of them MeshParts"));
-                self.dress_character(m);
-                // The avatar's equipped emotes (Humanoid:PlayEmote, /e, the
-                // emote wheel read them from here).
-                if let Some(look) = self.account.avatar().filter(|l| !l.emotes.is_empty()).cloned() {
-                    if let Some(h) = self.doc.dom.descendants_of(m).find(|i| i.class == "Humanoid").map(|i| i.referent()) {
-                        self.doc.dom.insert(h, rustudio_engine::avatar::emote_description(&look));
-                    }
-                }
                 m
             }
         };
@@ -2119,11 +2084,7 @@ impl Game {
         // custom clips (game_avatar.rs).
         if rig_type == RigType::R15 && starter.is_none() {
             let rules = rustudio_engine::game_avatar::rules(&self.doc);
-            let mut packs = if rules.player_packs {
-                self.account.avatar().map(|l| l.animations.clone()).unwrap_or_default()
-            } else {
-                Vec::new()
-            };
+            let mut packs = Vec::new();
             for (kind, id) in &rules.overrides {
                 packs.retain(|p| &p.0 != kind);
                 if *id > 0 {
@@ -2485,12 +2446,6 @@ impl Game {
         if let Some(r) = self.place_rig() {
             return (r, RigSource::Place);
         }
-        if let Some(a) = self.account.avatar() {
-            return (
-                if a.r15 { RigType::R15 } else { RigType::R6 },
-                RigSource::Avatar,
-            );
-        }
         let def = if mech::DEFAULT_RIG_R15 {
             RigType::R15
         } else {
@@ -2504,18 +2459,7 @@ impl Game {
     /// avatar when it has been fetched, else the default body's.
     fn character_look(&self) -> (RigType, rig::BodyColors, rig::Scales) {
         let (rig, _) = self.rig_choice();
-        match self.account.avatar() {
-            Some(a) => (
-                rig,
-                a.colors,
-                if rig == RigType::R15 {
-                    a.scales
-                } else {
-                    rig::Scales::default()
-                },
-            ),
-            None => (rig, rig::BodyColors::default(), rig::Scales::default()),
-        }
+        (rig, rig::BodyColors::default(), rig::Scales::default())
     }
 
     /// A property of the player's Humanoid as its owner (the client) has it.
@@ -3316,15 +3260,6 @@ impl Game {
         let Some(mode) = self.play.as_ref().map(|p| p.mode) else {
             return true;
         };
-        // An avatar that arrived after Play started (it wasn't waited for:
-        // CharacterAutoLoads off) is the next LoadCharacter's.
-        if let (Some(look), Some(s)) = (self.account.avatar(), self.play.as_mut()) {
-            for w in [s.server.as_mut().and_then(|server| server.world.as_mut()), s.client.as_mut().and_then(|c| c.world.as_mut())].into_iter().flatten() {
-                if w.avatar.is_none() {
-                    w.avatar = Some(look.clone());
-                }
-            }
-        }
         // Roblox steps the game by at most 1/15 s a frame: slower frames slow
         // time(), physics and animations, while waits keep wall time (World::realtime).
         let realtime = self.fixed_dt.is_none();

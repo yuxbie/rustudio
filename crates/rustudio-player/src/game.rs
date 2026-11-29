@@ -32,7 +32,6 @@ pub struct Game {
     /// Cloud asset downloads + disk cache.
     pub assets: rustudio_core::assets::AssetStore,
     pub log: Vec<LogLine>,
-    pub account: crate::account::Account,
     /// The running Play / Run session, if any.
     pub play: Option<crate::play::PlaySession>,
     /// Edit-mode on-demand Sound loading and preview playback.
@@ -258,7 +257,6 @@ impl Game {
             scene: Scene::default(),
             assets: Default::default(),
             log: Vec::new(),
-            account: crate::account::Account::new(),
             play: None,
             edit_audio: Default::default(),
             play_thread: None,
@@ -476,18 +474,6 @@ impl Game {
     }
 }
 
-impl Game {
-    /// Puts the avatar's clothing, face and accessories on a new character
-    /// (server DataModel; they replicate like any other instances). The look
-    /// is the person's session avatar; the placement is avatar's
-    /// (crates/rustudio-engine/src/avatar.rs, engine code, which cannot hold an `impl Game`).
-    pub fn dress_character(&mut self, model: Ref) {
-        let Some(look) = self.account.avatar().cloned() else {
-            return;
-        };
-        rustudio_engine::avatar::dress(&mut self.doc, model, &look);
-    }
-}
 
 type OutputLimit = fn() -> f64;
 static OUTPUT_LIMIT: std::sync::OnceLock<OutputLimit> = std::sync::OnceLock::new();
@@ -567,9 +553,6 @@ impl Game {
         }
         for msg in std::mem::take(&mut self.assets.messages) {
             self.info(msg);
-        }
-        for (level, text) in self.account.poll() {
-            self.push_log(level, text);
         }
     }
 

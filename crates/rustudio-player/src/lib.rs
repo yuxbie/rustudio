@@ -1,6 +1,5 @@
 //! Play sessions, the game viewport and the standalone player.
 
-pub mod account;
 pub mod asset_report;
 pub mod device_view;
 pub mod edit_audio;

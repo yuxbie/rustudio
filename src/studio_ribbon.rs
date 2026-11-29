@@ -207,18 +207,6 @@ impl Editor {
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(6.0, 0.0);
-                // The account: a round button and its menu (Add Account, Log Out).
-                let (r, resp) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::click());
-                let signed = self.game.account.signed_in();
-                let fill = if signed { theme::ACCENT.gamma_multiply(0.8) } else { theme::PANEL_ALT };
-                ui.painter().circle_filled(r.center(), 12.0, fill);
-                rustudio_engine::ti::paint(ui.painter(), r.shrink(5.0), "user", theme::TEXT);
-                self.ui_rects.insert("account", r);
-                let resp = resp.on_hover_text(self.game.account.status_short());
-                if resp.clicked() {
-                    self.game.account.open = !self.game.account.open;
-                    self.game.account.adding = false;
-                }
                 top_icon(ui, "bell", theme::TEXT, false).on_hover_text("Notifications: not in rustudio yet");
                 // (and File Sync left of MCP)
                 self.file_sync_top_button(ui);
