@@ -87,7 +87,7 @@ pub fn methods() -> impl Iterator<Item = &'static (&'static str, &'static str)> 
 /// optional `LUA_METHODS`; the functions go in `__rs_lua_methods` from the
 /// domain's `install`).
 pub fn lua_methods() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
-    let built_in: [&[(&str, &str)]; 10] = [
+    let built_in: [&[(&str, &str)]; 9] = [
         pages::LUA_METHODS,
         avatar::LUA_METHODS,
         anim::LUA_METHODS,
@@ -137,7 +137,7 @@ type PropGet = fn(&Lua, Ref, &str, &str) -> mlua::Result<Option<Value>>;
 /// The built-in domains' prop_get, in chain order (bit i of a claim mask =
 /// entry i; the same order as `member_claims::CLAIMS`). The registered
 /// domain fills the slot after them ([`prop_get_at`]).
-static PROP_GETS: [(&str, PropGet); 13] = [
+static PROP_GETS: [(&str, PropGet); 12] = [
     ("pages", pages::prop_get),
     ("avatar", avatar::prop_get),
     ("data", data::prop_get),
@@ -286,7 +286,7 @@ type NewIndex = fn(&Lua, Ref, &str, &str, &Value) -> mlua::Result<bool>;
 
 /// The built-in domains' newindex (same order as PROP_GETS); the
 /// registered domain fills the slot after them ([`newindex_at`]).
-static NEWINDEXES: [(&str, NewIndex); 13] = [
+static NEWINDEXES: [(&str, NewIndex); 12] = [
     ("pages", pages::newindex),
     ("avatar", avatar::newindex),
     ("data", data::newindex),
@@ -400,7 +400,7 @@ type Call = fn(&Lua, &str, Ref, &MultiValue) -> Option<mlua::Result<MultiValue>>
 /// The built-in domains' call, their METHODS and LUA_METHODS (same order
 /// as PROP_GETS); the registered domain fills the slot after them
 /// ([`call_at`]).
-static CALLS: [(&str, Call, &[(&str, &str)], &[(&str, &str)]); 13] = [
+static CALLS: [(&str, Call, &[(&str, &str)], &[(&str, &str)]); 12] = [
     ("pages", pages::call, pages::METHODS, pages::LUA_METHODS),
     ("avatar", avatar::call, avatar::METHODS, avatar::LUA_METHODS),
     ("data", data::call, data::METHODS, &[]),
