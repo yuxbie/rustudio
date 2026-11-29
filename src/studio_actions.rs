@@ -403,7 +403,6 @@ impl Editor {
                 } else {
                 }
             }
-            a if a.starts_with("character:") => self.character_action(&a["character:".len()..]),
             "save" => self.save(),
             "save_as" => self.save_as(),
             "account" => self.game.account.open = true,
