@@ -26,7 +26,8 @@ Legend: [x] done, [ ] todo, (S/M/L) rough size. "Done when" is the acceptance te
 - [x] `cargo audit` job (non-blocking) in extra.yml; extra jobs publish logs to branches `ci-audit`, `ci-quality`, `ci-windows`
 - [x] Patched advisories in Cargo.lock (cookie, url, zstd, zstd-safe, heapless) via the `update-lock` workflow
 - [ ] (S) Audit leftovers: unmaintained crates (chrono, paste, zbus_names, zvariant) and any remaining advisories; re-run audit
-- [ ] (S) Read `ci-windows` and `ci-quality` logs, fix Windows errors, then drop the non-blocking flag
+- [x] (S) Read `ci-windows` and `ci-quality` logs: Windows check is clean, quality test errors fixed; Linux and Windows release artifacts build (run 46265093519)
+- [ ] (S) Drop the non-blocking flag on the Windows check once it stays green for a few pushes
 - [x] Fork imported, licenses kept (MIT/Apache); upstream history dropped
 - [x] GitHub Actions: cached `cargo check`, release job on demand, system deps (libudev etc.)
 - [x] `ci-log` branch with `check.log`; fast error loop without a local toolchain
@@ -64,7 +65,8 @@ Done when: `rustudio-engine` has no `roblox`, `rbx*://` or `core::offline` refer
 ## Phase 3: network and account crates
 - [x] `rustudio-account` and `rustudio-net` deleted, workspace and Cargo deps cleaned
 - [x] Inert stand-ins in `core/offline.rs` so the asset loader and domains compile
-- [ ] (M) Delete `core/offline.rs`: remove the dead download scheduler, `Client`/`Session`/`Downloader`, rbxthumb and product-info fetchers from `core/assets.rs`
+- [x] Removed offline users: thumbnails (ui_ribbon, emote_wheel), game_avatar, DataStore session and place-context binding, CSM messaging transport (messaging is local-only), assets_cloud_web online reads, avatar fetch/accessory delivery
+- [ ] (M) Delete `core/offline.rs` (left: `core/assets.rs` Client/Error/agent/AssetDownloadError, `avatar.rs` parse_avatar/AvatarInfo): remove the dead download scheduler, `Client`/`Session`/`Downloader`, rbxthumb and product-info fetchers from `core/assets.rs`
 - [ ] (S) Delete `player/account.rs` stub and `game.account` once the Account window and Players use no session
 Done when: `grep -r "offline::" crates src` returns nothing.
 
