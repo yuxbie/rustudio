@@ -99,22 +99,6 @@ impl Editor {
                     (false, Some(false))
                 }
             }
-            "toolbox" => {
-                if self.builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::Toolbox) {
-                    self.promoted_button_state("Toolbox")
-                } else if self.native_tool_loaded(crate::plugin_host::builtin_suite::TOOLBOX_ID) {
-                    (true, open("Toolbox"))
-                } else {
-                    (false, Some(false))
-                }
-            }
-            "asset_manager" => {
-                if self.native_tool_loaded(crate::plugin_host::builtin_suite::ASSET_MANAGER_ID) {
-                    (true, open("Asset Manager"))
-                } else {
-                    (false, Some(false))
-                }
-            }
             // Test > Device Simulator: greyed (with its check) during Play,
             // as Studio; the device can still be switched or turned.
             "device_simulator" => (edit, Some(self.device_sim.shown)),

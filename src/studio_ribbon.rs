@@ -288,10 +288,6 @@ impl Editor {
                     self.rb(ui, "list-tree", "Explorer", "panel_explorer", e, a);
                     let p = self.ui.panels_open.contains("Properties");
                     self.rb(ui, "list-details", "Properties", "panel_properties", p, a);
-                    let tb_on = self.action_state("toolbox").1 == Some(true);
-                    self.rb(ui, "tools", "Toolbox", "toolbox", tb_on, a);
-                    let am_on = self.action_state("asset_manager").1 == Some(true);
-                    self.rb(ui, "folders", "Assets", "asset_manager", am_on, a);
                     divider(ui);
                     self.rb(ui, "settings", "Settings", "experience_settings", self.game_settings.open, a);
                 }
@@ -404,9 +400,6 @@ impl Editor {
             return None;
         }
         let btn = match action {
-            "toolbox" if self.builtin_tools.use_roblox(BuiltinTool::Toolbox) => {
-                self.builtin_plugin_button("Toolbox", None, None)
-            }
             "terrain_editor" if self.builtin_tools.use_roblox(BuiltinTool::TerrainEditor) => {
                 self.builtin_plugin_button("TerrainEditor", None, None)
             }
