@@ -5086,6 +5086,27 @@ mod client_start_order_tests {
         }
     }
 
+    /// The built-in kit (no Studio content, no own PlayerModule): W walks the
+    /// character away from where it stood, and the camera is the script's.
+    #[test]
+    fn builtin_controls_walk_the_character_and_drive_the_camera() {
+        let mut game = Game::new(None);
+        game.viewport_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+        game.start_play(RunMode::Play, &mut (), false, None);
+        game.play.as_mut().unwrap().gamepads = Default::default();
+        ptick(&mut game, 180);
+        let xz = "local c = game.Players.LocalPlayer.Character local r = c and c:FindFirstChild('HumanoidRootPart') _G.out = r and string.format('%.2f,%.2f', r.Position.X, r.Position.Z) or 'none'";
+        let before = client_string(&mut game, xz);
+        assert_ne!(before, "none", "no character spawned");
+        press(&mut game, egui::Key::W, true);
+        ptick(&mut game, 120);
+        press(&mut game, egui::Key::W, false);
+        let after = client_string(&mut game, xz);
+        assert_ne!(before, after, "W did not move the character");
+        let camera = client_string(&mut game, "_G.out = tostring(workspace.CurrentCamera.CameraType)");
+        assert_eq!(camera, "Enum.CameraType.Scriptable");
+    }
+
     /// Opening the Controller Emulator on a phone (measured in Studio):
     /// GamepadEnabled and Gamepad1 at once, PreferredInput still Touch.
     #[test]
