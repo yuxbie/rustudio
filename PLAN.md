@@ -23,12 +23,13 @@ Legend: [x] done, [ ] todo, (S/M/L) rough size. "Done when" is the acceptance te
   like asset/place ids, 312 `RUSTUDIO_*` env switches, about 2500 `.unwrap()`, flat `src/` with 56 top-level files.
 
 ## Phase 0: tooling [done]
+- [x] `cargo audit` job (non-blocking) in extra.yml
 - [x] Fork imported, licenses kept (MIT/Apache); upstream history dropped
 - [x] GitHub Actions: cached `cargo check`, release job on demand, system deps (libudev etc.)
 - [x] `ci-log` branch with `check.log`; fast error loop without a local toolchain
 - [x] (S) Add `cargo test --workspace --no-run` job so tests keep compiling (several test files still name removed items)
 - [x] (S) Add clippy and rustfmt jobs (non-blocking at first)
-- [ ] (S) Windows and macOS `cargo check` jobs
+- [x] (S) Windows `cargo check` job (non-blocking); macOS still open
 
 ## Phase 1: editor UI and services layer (src/)
 - [x] Toolbox, Plugin Store, account UI, cloud UI, join UI, Asset Manager, MCP server and Roblox upload tools removed
@@ -150,7 +151,7 @@ Done when: no file over 3000 lines, `src/` has at most 15 top-level files, and c
 - [ ] (S) CI grep gate: fail on `rbx(asset|assetid|temp|thumb)://`, `roblox`, `rbxcdn`, `ROBLOSECURITY` outside an allow-list
 - [ ] (M) Offline test: editor starts, new place, Play, save/load, export with the network disabled
 - [ ] (M) Self-test suite pruned to remaining features and green
-- [ ] (S) Release job: Linux/Windows/macOS artifacts
+- [ ] (S) Release job: Linux and Windows artifacts exist (manual dispatch); macOS and tagged releases open
 - [ ] (S) Legal pass: no Roblox-owned asset, name, logo or protocol; keep MIT/Apache notices
 
 ## Suggested order
