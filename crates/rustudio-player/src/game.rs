@@ -534,7 +534,6 @@ impl Game {
         for (err, m) in rustudio_core::studio_content::take_messages() {
             if err { self.error(m) } else { self.info(m) }
         }
-        self.assets.set_client(self.account.shared_client());
         // --fixed-dt: last frame's downloads land now, not whenever (crates/rustudio-core/src/sim_clock.rs).
         if rustudio_core::sim_clock::on() {
             self.assets.wait_pending(std::time::Duration::from_secs(60));

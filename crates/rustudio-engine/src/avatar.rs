@@ -5,9 +5,8 @@
 
 use rbx_dom_weak::types::{Content, ContentId, Enum, Ref, Variant};
 use rbx_dom_weak::{ustr, InstanceBuilder, WeakDom};
-use rustudio_core::offline::avatar::{parse_avatar, AvatarInfo};
+use rustudio_core::avatar_info::{parse_avatar, AvatarInfo};
 
-use rustudio_core::assets::SharedClient;
 use rustudio_core::doc;
 use crate::rig::{BodyColors, Scales};
 
@@ -128,7 +127,7 @@ pub fn is_animation_pack(kind: &str) -> bool {
 }
 
 /// Online avatar loading is not available; games bring their own characters.
-pub fn load(_client: &SharedClient, _log: &mut dyn FnMut(String)) -> Result<AvatarLook, String> {
+pub fn load(_log: &mut dyn FnMut(String)) -> Result<AvatarLook, String> {
     Err("online avatars are not available".into())
 }
 
@@ -173,130 +172,6 @@ pub fn info_from_json(user_id: u64, json: &serde_json::Value) -> AvatarInfo {
         info.colors = c;
     }
     info
-}
-
-/// Downloads a description's worn items into a look (worker thread).
-pub fn look_from_info(
-    client: &SharedClient,
-    user_id: u64,
-    info: &AvatarInfo,
-    log: &mut dyn FnMut(String),
-) -> Result<AvatarLook, String> {
-    let c = info.colors;
-    let mut look = AvatarLook {
-        user_id,
-        r15: info.r15,
-        colors: BodyColors {
-            head: c[0],
-            torso: c[1],
-            left_arm: c[2],
-            right_arm: c[3],
-            left_leg: c[4],
-            right_leg: c[5],
-        },
-        scales: Scales {
-            height: info.height,
-            width: info.width,
-            depth: info.depth,
-            head: info.head,
-            body_type: info.body_type,
-            proportion: info.proportion,
-        },
-        proportion: info.proportion,
-        body_type: info.body_type,
-        shirt: None,
-        pants: None,
-        tshirt: None,
-        face: None,
-        shirt_id: None,
-        pants_id: None,
-        tshirt_id: None,
-        face_id: None,
-        head_id: None,
-        body_part_ids: Vec::new(),
-        accessory_ids: Vec::new(),
-        accessories: Vec::new(),
-        body_parts: Vec::new(),
-        head: None,
-        animations: Vec::new(),
-        emotes: Vec::new(),
-        skipped: Vec::new(),
-    };
-    for a in &info.assets {
-        let kind = asset_type_name(&a.type_name, a.type_id);
-        // Layered clothing (Jacket, Sweater, Shorts, DressSkirt, TShirt /
-        // Shirt / Pants accessories, shoes) is an Accessory with a WrapLayer:
-        // wrap.rs fits it onto R15 bodies.
-        let wanted = matches!(
-            kind.as_str(),
-            "Shirt" | "Pants" | "TShirt" | "Face" | "Hat" | "Head" | "DynamicHead"
-        ) || is_body_part(&kind)
-            || kind.ends_with("Accessory")
-            || is_animation_pack(&kind);
-        if !wanted {
-            look.skipped.push(format!("{} ({kind})", a.name));
-            continue;
-        }
-        let bytes = {
-            let mut guard = client.lock().map_err(|_| "account busy".to_string())?;
-            let c = guard.as_mut().ok_or("signed out")?;
-            match c.download_asset(a.id, None) {
-                Ok(b) => b,
-                Err(e) => {
-                    log(format!(
-                        "Avatar item {} ({kind}) not downloaded: {e}",
-                        a.name
-                    ));
-                    continue;
-                }
-            }
-        };
-        let dom = match decode_model(&bytes) {
-            Ok(d) => d,
-            Err(e) => {
-                log(format!(
-                    "Avatar item {} ({kind}) could not be read: {e}",
-                    a.name
-                ));
-                continue;
-            }
-        };
-        match kind.as_str() {
-            "Shirt" => {
-                look.shirt = content_of(&dom, "Shirt", "ShirtTemplate");
-                look.shirt_id = Some(a.id);
-            }
-            "Pants" => {
-                look.pants = content_of(&dom, "Pants", "PantsTemplate");
-                look.pants_id = Some(a.id);
-            }
-            "TShirt" => {
-                look.tshirt = content_of(&dom, "ShirtGraphic", "Graphic");
-                look.tshirt_id = Some(a.id);
-            }
-            "Face" => {
-                look.face = content_of(&dom, "Decal", "Texture");
-                look.face_id = Some(a.id);
-            }
-            "Head" | "DynamicHead" => {
-                look.head = Some(head_for_rig(client, a.id, look.r15, bytes));
-                look.head_id = Some(a.id);
-            }
-            k if is_body_part(k) => {
-                look.body_parts.push(bytes);
-                look.body_part_ids.push((kind.clone(), a.id));
-            }
-            k if is_animation_pack(k) => look.animations.push((kind.clone(), a.id, bytes)),
-            _ => {
-                look.accessories.push(bytes);
-                look.accessory_ids.push((kind.clone(), a.id));
-            }
-        }
-    }
-    if !look.skipped.is_empty() {
-        log(format!("Not shown yet: {}", look.skipped.join(", ")));
-    }
-    Ok(look)
 }
 
 /// Puts a look's clothing, face and accessories on a character model.
@@ -645,56 +520,6 @@ fn child_named(doc: &doc::Document, parent: Ref, name: &str) -> Option<Ref> {
 /// Online accessory delivery is not available.
 pub fn meshpart_accessory(_id: u64) -> Option<Vec<u8>> {
     None
-}
-
-/// The head package for the avatar's rig. A head asset as served plainly is
-/// its legacy R6 form (a SpecialMesh, "NoFace" on a dynamic head); R15
-/// characters wear its MeshPart head, which asset delivery hands out for
-/// `assetFormat: avatar_meshpart_head` (as Studio's avatar loader asks):
-/// a MeshPart "Head" with its mesh, texture, FaceControls and cage. Falls
-/// back to the legacy bytes when that form isn't available.
-fn head_for_rig(client: &SharedClient, id: u64, r15: bool, legacy: Vec<u8>) -> Vec<u8> {
-    if !r15 {
-        return legacy;
-    }
-    let cache = rustudio_core::assets::cache_dir().join(format!("assets/{id}_avatar_meshpart_head.bin"));
-    if let Ok(b) = std::fs::read(&cache) {
-        if !b.is_empty() {
-            return b;
-        }
-    }
-    let fetched = (|| {
-        let guard = client.lock().ok()?;
-        let s = &guard.as_ref()?.session;
-        let body = serde_json::json!([{
-            "assetId": id, "requestId": "0", "assetFormat": "avatar_meshpart_head"
-        }])
-        .to_string();
-        let (status, text) = s
-            .post_csrf(
-                "https://assetdelivery.roblox.com/v1/assets/batch",
-                "application/json",
-                body.as_bytes(),
-            )
-            .ok()?;
-        if status != 200 {
-            return None;
-        }
-        let v: serde_json::Value = serde_json::from_str(&text).ok()?;
-        let loc = v.pointer("/0/location")?.as_str()?.to_string();
-        let (status, bytes) = s.fetch_bytes(&loc, false).ok()?;
-        (status == 200 && decode_model(&bytes).is_ok()).then_some(bytes)
-    })();
-    match fetched {
-        Some(b) => {
-            if let Some(dir) = cache.parent() {
-                let _ = std::fs::create_dir_all(dir);
-            }
-            let _ = std::fs::write(&cache, &b);
-            b
-        }
-        None => legacy,
-    }
 }
 
 /// A MeshPart head package (the `avatar_meshpart_head` form) onto an R15

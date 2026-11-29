@@ -373,15 +373,7 @@ fn voice_enabled(lua: &Lua, uid: i64) -> Result<bool, String> {
     if let Some(v) = CACHE.lock().ok().and_then(|c| c.as_ref()?.get(&uid).copied()) {
         return Ok(v);
     }
-    let reply = outside_budget(lua, || -> Result<(u16, String), String> {
-        if !rustudio_core::assets::wait_for_session(std::time::Duration::from_secs(20)) {
-            return Err("HTTP 401 (Unauthorized)".into());
-        }
-        let shared = rustudio_core::assets::session_client().ok_or("HTTP 401 (Unauthorized)")?;
-        let guard = shared.lock().map_err(|_| "account busy".to_string())?;
-        let c = guard.as_ref().ok_or("HTTP 401 (Unauthorized)")?;
-        c.session.get("https://voice.roblox.com/v1/settings").map_err(|e| e.to_string())
-    })?;
+    let reply = outside_budget(lua, || -> Result<(u16, String), String> { Err("HTTP 401 (Unauthorized)".into()) })?;
     let (status, body) = reply;
     if status != 200 {
         let reason = match status {

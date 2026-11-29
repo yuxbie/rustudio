@@ -25,9 +25,6 @@ impl Account {
     pub fn avatar(&self) -> Option<&rustudio_engine::avatar::AvatarLook> {
         None
     }
-    pub fn shared_client(&self) -> Option<rustudio_core::assets::SharedClient> {
-        None
-    }
     pub fn load_avatar(&mut self) {}
     pub fn user_id(&self) -> Option<u64> {
         None

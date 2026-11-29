@@ -9,7 +9,6 @@ use std::sync::{Mutex, OnceLock};
 
 use rbx_dom_weak::types::Variant;
 
-use rustudio_core::assets::SharedClient;
 use rustudio_core::doc::Document;
 
 /// Enum.AssetType names of animation packages by id (game-start-info
@@ -125,16 +124,8 @@ pub fn rules(doc: &Document) -> GameAnimRules {
 }
 
 /// An animation package's .rbxm (cached; None when it can't be had).
-pub fn package(client: Option<&SharedClient>, id: u64) -> Option<Vec<u8>> {
-    if let Some(v) = package_cache().lock().ok()?.get(&id) {
-        return v.clone();
-    }
-    let bytes = client.and_then(|c| {
-        let guard = c.lock().ok()?;
-        guard.as_ref()?.download_asset(id, None).ok()
-    });
-    package_cache().lock().ok()?.insert(id, bytes.clone());
-    bytes
+pub fn package(id: u64) -> Option<Vec<u8>> {
+    package_cache().lock().ok()?.get(&id).cloned().flatten()
 }
 
 #[cfg(test)]

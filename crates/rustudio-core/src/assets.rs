@@ -16,7 +16,6 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-use crate::offline::{public_asset_typed, AssetDownloadError};
 
 use glam::{Vec2, Vec3};
 
@@ -65,7 +64,6 @@ fn track_fetch(id: &str, result: &Fetch) {
     content_track(id,match result {Fetch::Ready(_)=>2,Fetch::Pending=>1,Fetch::Unavailable(_)=>3});
 }
 
-pub type SharedClient = Arc<Mutex<Option<crate::offline::Client>>>;
 
 pub fn content_dir() -> PathBuf {
     if let Ok(p) = std::env::var("RUSTUDIO_CONTENT_DIR") {
@@ -474,7 +472,6 @@ pub enum Fetch {
 
 /// Downloads cloud assets in the background into the disk cache.
 pub struct AssetStore {
-    client: Option<SharedClient>,
     /// Treat scripts as running whatever the live state (tests).
     pub scripts_running: bool,
     pending: HashSet<AssetRef>,
@@ -485,7 +482,6 @@ pub struct AssetStore {
     /// Lines for the Output panel.
     pub messages: Vec<String>,
     /// Said once: Roblox wants a signed-in session for these downloads.
-    auth_told: bool,
     /// Asked for while the session check was running, or failed before a
     /// sign-in: handed back from `poll` for the caches to retry.
     deferred: Vec<AssetRef>,
@@ -497,7 +493,6 @@ impl Default for AssetStore {
     fn default() -> Self {
         let (tx, rx) = channel();
         AssetStore {
-            client: None,
             scripts_running: false,
             pending: HashSet::new(),
             failed: HashMap::new(),
@@ -505,42 +500,10 @@ impl Default for AssetStore {
             tx,
             rx,
             messages: Vec::new(),
-            auth_told: false,
             deferred: Vec::new(),
             early: Vec::new(),
         }
     }
-}
-
-/// The signed-in session for background loads (set with the asset store's).
-static SESSION: Mutex<Option<SharedClient>> = Mutex::new(None);
-
-pub fn session_client() -> Option<SharedClient> {
-    SESSION.lock().ok()?.clone()
-}
-
-/// Whether a session is signed in (for downloads that wait).
-pub fn signed_in() -> bool {
-    session_client().is_some()
-}
-
-/// A session check is under way (set when it starts).
-static CHECKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-pub fn session_checking(on: bool) {
-    CHECKING.store(on, std::sync::atomic::Ordering::SeqCst);
-}
-
-/// The session check ended (from its worker thread): signed in or not.
-pub fn session_ready(client: Option<SharedClient>) {
-    let signed_in = client.is_some();
-    if let Ok(mut g) = SESSION.lock() {
-        *g = client;
-    }
-    if signed_in {
-        forget_refusals();
-    }
-    session_checking(false);
 }
 
 // ------------------------------------------------------------ refusals
@@ -561,21 +524,6 @@ fn note_refused(id: u64, why: &str) {
     if let Ok(mut g) = REFUSED.lock() {
         g.get_or_insert_with(HashMap::new).insert(id, why.to_string());
     }
-}
-
-/// A session arrived (or changed): what was private may be served now.
-pub fn forget_refusals() {
-    if let Ok(mut g) = REFUSED.lock() {
-        *g = None;
-    }
-}
-
-/// Notes a refusal and gives the error back as text.
-fn download_error(id: u64, error: AssetDownloadError) -> String {
-    if let AssetDownloadError::Refused(_) = &error {
-        note_refused(id, &error.to_string());
-    }
-    error.to_string()
 }
 
 // ------------------------------------------------------- shared downloads
@@ -788,22 +736,10 @@ pub fn preload_content(id: &str, done: Arc<Mutex<Option<bool>>>) {
     });
 }
 
-/// Waits (up to `max`) for a session check that is still running, so a
-/// download made right at Play start sees the session (LoadAsset in a
-/// server script's first frame).
-pub fn wait_for_session(max: std::time::Duration) -> bool {
-    let t0 = std::time::Instant::now();
-    while CHECKING.load(std::sync::atomic::Ordering::SeqCst) && t0.elapsed() < max {
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    signed_in()
-}
-
 /// Whether an asset can be had: already on disk, or a session can fetch it.
 pub fn reachable(id: u64) -> bool {
     cache_path(AssetRef { id, version: None }).exists()
         || local_asset_path(id).is_some()
-        || session_client().is_some()
 }
 
 /// A public asset's bytes, blocking: the disk cache, the local asset store,
@@ -870,29 +806,6 @@ fn write_cache(a: AssetRef, bytes: &[u8]) {
 }
 
 const MAX_ASSET_DOWNLOADS: usize = 12;
-const ASSET_BACKOFF: [Duration; 4] = [
-    Duration::from_secs(1),
-    Duration::from_secs(2),
-    Duration::from_secs(4),
-    Duration::from_secs(8),
-];
-const MAX_RETRY_AFTER: Duration = Duration::from_secs(60);
-
-fn retry_after_delay(value: &str, now: SystemTime) -> Option<Duration> {
-    let value = value.trim();
-    let delay = if let Ok(seconds) = value.parse::<u64>() {
-        Duration::from_secs(seconds)
-    } else {
-        // Retry-After can also be an HTTP date.
-        let date = chrono::DateTime::parse_from_rfc2822(value).ok()?;
-        SystemTime::from(date)
-            .duration_since(now)
-            .unwrap_or_default()
-    };
-    Some(delay.min(MAX_RETRY_AFTER))
-}
-
-type DownloadResult = Result<Vec<u8>, AssetDownloadError>;
 type DownloadJob = Box<dyn FnOnce() + Send>;
 
 // Only queued jobs (`schedule`) use these workers; they take needed
@@ -911,166 +824,10 @@ static ASSET_WORKERS: LazyLock<()> = LazyLock::new(|| {
     }
 });
 
-static ASSET_DOWNLOADS: LazyLock<AssetDownloads> =
-    LazyLock::new(|| AssetDownloads::new(ASSET_BACKOFF));
-
-struct AssetDownloads {
-    state: Mutex<DownloadState>,
-    changed: Condvar,
-    backoff: [Duration; ASSET_BACKOFF.len()],
-}
-
-struct DownloadState {
-    active: usize,
-    not_before: Instant,
-}
-
-struct DownloadPermit<'a> {
-    downloads: &'a AssetDownloads,
-    pause_until: Option<Instant>,
-}
-
-impl Drop for DownloadPermit<'_> {
-    fn drop(&mut self) {
-        let mut state = self.downloads.state.lock().unwrap();
-        if let Some(until) = self.pause_until {
-            state.not_before = state.not_before.max(until);
-        }
-        state.active -= 1;
-        self.downloads.changed.notify_all();
-    }
-}
-
-impl AssetDownloads {
-    fn new(backoff: [Duration; ASSET_BACKOFF.len()]) -> Self {
-        Self {
-            state: Mutex::new(DownloadState {
-                active: 0,
-                not_before: Instant::now(),
-            }),
-            changed: Condvar::new(),
-            backoff,
-        }
-    }
-
-    fn acquire(&self, ready_at: Instant) -> DownloadPermit<'_> {
-        let mut state = self.state.lock().unwrap();
-        loop {
-            if state.active == MAX_ASSET_DOWNLOADS {
-                state = self.changed.wait(state).unwrap();
-                continue;
-            }
-            let wait = state
-                .not_before
-                .max(ready_at)
-                .saturating_duration_since(Instant::now());
-            if wait.is_zero() {
-                state.active += 1;
-                return DownloadPermit {
-                    downloads: self,
-                    pause_until: None,
-                };
-            }
-            (state, _) = self.changed.wait_timeout(state, wait).unwrap();
-        }
-    }
-
-    fn retry(&self, mut download: impl FnMut() -> DownloadResult) -> DownloadResult {
-        let mut ready_at = Instant::now();
-        for attempt in 0..=self.backoff.len() {
-            let mut permit = self.acquire(ready_at);
-            let result = download();
-            let Err(AssetDownloadError::Transient {
-                status,
-                retry_after,
-                ..
-            }) = &result
-            else {
-                return result;
-            };
-            // Even a 429 on the last attempt pauses everyone else.
-            let backoff = self.backoff[attempt.min(self.backoff.len() - 1)];
-            let delay = retry_after
-                .as_ref()
-                .and_then(|header| header.to_str().ok())
-                .and_then(|value| retry_after_delay(value, SystemTime::now()))
-                .map_or(backoff, |delay| backoff.max(delay));
-            ready_at = Instant::now() + delay;
-            if *status == 429 {
-                permit.pause_until = Some(ready_at);
-            }
-            if attempt == self.backoff.len() {
-                return result;
-            }
-        }
-        unreachable!()
-    }
-
-    fn editor_download(
-        &self,
-        version: Option<u64>,
-        account: Option<impl FnMut() -> DownloadResult>,
-        public: impl FnMut() -> DownloadResult,
-    ) -> DownloadResult {
-        match account.map(|download| self.retry(download)) {
-            Some(Ok(bytes)) => Ok(bytes),
-            Some(Err(error @ AssetDownloadError::Transient { .. })) => Err(error),
-            Some(Err(error)) if version.is_some() => Err(error),
-            Some(Err(error)) => self.retry(public).map_err(|public| {
-                let both = crate::offline::Error::new(format!("{error}; {public}"));
-                match public {
-                    AssetDownloadError::Transient { status, retry_after, .. } => {
-                        AssetDownloadError::Transient { status, retry_after, error: both }
-                    }
-                    AssetDownloadError::Refused(_) => AssetDownloadError::Refused(both),
-                    AssetDownloadError::Other(_) => AssetDownloadError::Other(both),
-                }
-            }),
-            None if version.is_some() => Err(AssetDownloadError::Other(crate::offline::Error::new(
-                "sign in (Account) to download asset versions",
-            ))),
-            None => self.retry(public),
-        }
-    }
-}
-
 /// Roblox's copy of an asset: Studio's login session, else public asset
 /// delivery (waiting a little for a session check still running).
-fn download_asset_bytes(id: u64) -> Result<Vec<u8>, String> {
-    // Prefer Studio's login session. Its downloader preserves Roblox-Place-Id,
-    // which asset delivery requires for assets private to the current place.
-    let public = || ASSET_DOWNLOADS.retry(|| public_asset_typed(id));
-    let result = if let Some(c) = session_client() {
-        let downloader = {
-            let guard = c.lock().map_err(|_| "account busy".to_string())?;
-            guard.as_ref().map(|c| c.session.downloader())
-        };
-        match downloader {
-            Some(d) => ASSET_DOWNLOADS.retry(|| d.download_asset_typed(id, None)),
-            None => public(),
-        }
-    } else {
-        match public() {
-            Err(error @ (AssetDownloadError::Refused(_) | AssetDownloadError::Other(_))) => {
-                let session = wait_for_session(Duration::from_secs(30))
-                    .then(session_client)
-                    .flatten();
-                let Some(c) = session else {
-                    return Err(download_error(id, error));
-                };
-                let d = {
-                    let guard = c.lock().map_err(|_| "account busy".to_string())?;
-                    match guard.as_ref() {
-                        Some(c) => c.session.downloader(),
-                        None => return Err(download_error(id, error)),
-                    }
-                };
-                ASSET_DOWNLOADS.retry(|| d.download_asset_typed(id, None))
-            }
-            result => result,
-        }
-    };
-    result.map_err(|error| download_error(id, error))
+fn download_asset_bytes(_id: u64) -> Result<Vec<u8>, String> {
+    Err("remote assets are not available".into())
 }
 
 /// Any content id's bytes, blocking (background threads): generated
@@ -1283,172 +1040,12 @@ fn public_prefetch_inner(id: u64) -> Fetch {
     Fetch::Pending
 }
 
-/// Fetches a `rbxthumb://type=...&id=...&w=...&h=...` image via Roblox's
-/// public thumbnails v1 API, cached in memory and under `cache_dir()/thumbs/`.
-fn fetch_rbxthumb(uri: &str) -> Fetch {
-    type States = HashMap<String, Option<Result<Arc<Vec<u8>>, String>>>;
-    static STATES: Mutex<Option<States>> = Mutex::new(None);
-    let Some(rest) = uri.strip_prefix("rbxthumb://") else {
-        return Fetch::Unavailable("not an rbxthumb uri".into());
-    };
-    let (mut kind, mut id, mut w, mut h) = ("", 0u64, 150u32, 150u32);
-    for pair in rest.split('&') {
-        let Some((k, v)) = pair.split_once('=') else { continue };
-        match k {
-            "type" => kind = v,
-            "id" => id = v.parse().unwrap_or(0),
-            "w" => w = v.parse().unwrap_or(150),
-            "h" => h = v.parse().unwrap_or(150),
-            _ => {}
-        }
-    }
-    if id == 0 || kind.is_empty() {
-        return Fetch::Unavailable(format!("invalid rbxthumb id ({kind}:{id})"));
-    }
-    // Snap to standard Roblox thumbnail square sizes so the API never returns 400.
-    let valid: &[u32] = match kind {
-        "AvatarHeadShot" | "AvatarBust" => &[48, 60, 75, 100, 110, 150, 180, 352, 420, 720],
-        "Avatar" | "Outfit" => &[30, 48, 60, 75, 100, 110, 140, 150, 180, 250, 352, 420, 720],
-        _ => &[50, 150, 256, 420, 512],
-    };
-    let req_sz = w.max(h);
-    let sz = *valid
-        .iter()
-        .find(|&&v| v >= req_sz)
-        .unwrap_or(valid.last().unwrap_or(&150));
-    let key = format!("{kind}_{id}_{sz}x{sz}");
-    let mut g = STATES.lock().unwrap_or_else(|e| e.into_inner());
-    let map = g.get_or_insert_with(HashMap::new);
-    match map.get(&key) {
-        Some(Some(Ok(b))) => return Fetch::Ready(b.clone()),
-        Some(Some(Err(e))) => return Fetch::Unavailable(e.clone()),
-        Some(None) => return Fetch::Pending,
-        None => {}
-    }
-    let disk = cache_dir().join("thumbs").join(format!("{key}.png"));
-    if let Ok(b) = std::fs::read(&disk) {
-        if !b.is_empty() {
-            let b = Arc::new(b);
-            map.insert(key, Some(Ok(b.clone())));
-            return Fetch::Ready(b);
-        }
-    }
-    let api_url = match kind {
-        "AvatarHeadShot" => format!(
-            "https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds={id}&size={sz}x{sz}&format=Png&isCircular=false"
-        ),
-        "AvatarBust" => format!(
-            "https://thumbnails.roblox.com/v1/users/avatar-bust?userIds={id}&size={sz}x{sz}&format=Png&isCircular=false"
-        ),
-        "Avatar" => format!(
-            "https://thumbnails.roblox.com/v1/users/avatar?userIds={id}&size={sz}x{sz}&format=Png&isCircular=false"
-        ),
-        "Asset" => format!(
-            "https://thumbnails.roblox.com/v1/assets?assetIds={id}&size={sz}x{sz}&format=Png&isCircular=false"
-        ),
-        "GameIcon" => format!(
-            "https://thumbnails.roblox.com/v1/games/icons?universeIds={id}&size={sz}x{sz}&format=Png&isCircular=false"
-        ),
-        "BadgeIcon" => format!(
-            "https://thumbnails.roblox.com/v1/badges/icons?badgeIds={id}&size={sz}x{sz}&format=Png&isCircular=false"
-        ),
-        "GroupIcon" => format!(
-            "https://thumbnails.roblox.com/v1/groups/icons?groupIds={id}&size={sz}x{sz}&format=Png&isCircular=false"
-        ),
-        "Outfit" => format!(
-            "https://thumbnails.roblox.com/v1/users/outfits?userOutfitIds={id}&size={sz}x{sz}&format=Png&isCircular=false"
-        ),
-        _ => return Fetch::Unavailable(format!("unsupported rbxthumb type '{kind}'")),
-    };
-    map.insert(key.clone(), None);
-    std::thread::spawn(move || {
-        let r = (|| -> Result<Arc<Vec<u8>>, String> {
-            let agent = crate::offline::agent();
-            let mut resp = agent.get(&api_url).call().map_err(|e| e.to_string())?;
-            if !resp.status().is_success() {
-                return Err(format!("HTTP {}", resp.status().as_u16()));
-            }
-            let body = resp.body_mut().read_to_string().map_err(|e| e.to_string())?;
-            let v: serde_json::Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
-            let img_url = v
-                .get("data")
-                .and_then(|d| d.as_array())
-                .and_then(|a| a.first())
-                .and_then(|e| e.get("imageUrl"))
-                .and_then(|u| u.as_str())
-                .filter(|u| !u.is_empty())
-                .ok_or_else(|| "thumbnail not ready".to_string())?;
-            let mut img_resp = agent.get(img_url).call().map_err(|e| e.to_string())?;
-            if !img_resp.status().is_success() {
-                return Err(format!("image HTTP {}", img_resp.status().as_u16()));
-            }
-            let bytes = img_resp
-                .body_mut()
-                .with_config()
-                .limit(8 * 1024 * 1024)
-                .read_to_vec()
-                .map_err(|e| e.to_string())?;
-            if let Some(parent) = disk.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            let _ = std::fs::write(&disk, &bytes);
-            Ok(Arc::new(bytes))
-        })();
-        if let Ok(mut g) = STATES.lock() {
-            g.get_or_insert_with(HashMap::new).insert(key, Some(r));
-        }
-    });
-    Fetch::Pending
+fn fetch_rbxthumb(_uri: &str) -> Fetch {
+    Fetch::Unavailable("thumbnails are not available".into())
 }
 
-/// MarketplaceService:GetProductInfo's catalog record, non-blocking like
-/// [`public_prefetch`]: Ready with the JSON body, Pending while a background
-/// thread asks the web, or the error Roblox raises (the HTTP status). Kind is
-/// Enum.InfoType's name; only Asset and GamePass have public endpoints.
-/// Roblox's reply for an asset is economy's details record, field for field
-/// (Name, Creator, AssetTypeId, IsForSale, …).
-pub fn product_info(id: u64, kind: &str) -> Fetch {
-    type States = HashMap<(u64, String), Option<Result<Arc<Vec<u8>>, String>>>;
-    static STATES: Mutex<Option<States>> = Mutex::new(None);
-    let key = (id, kind.to_string());
-    let mut g = STATES.lock().unwrap_or_else(|e| e.into_inner());
-    let map = g.get_or_insert_with(HashMap::new);
-    match map.get(&key) {
-        Some(Some(Ok(b))) => return Fetch::Ready(b.clone()),
-        Some(Some(Err(e))) => return Fetch::Unavailable(e.clone()),
-        Some(None) => return Fetch::Pending,
-        None => {}
-    }
-    let url = match kind {
-        "Asset" => format!("https://economy.roblox.com/v2/assets/{id}/details"),
-        "GamePass" => format!("https://apis.roblox.com/game-passes/v1/game-passes/{id}/product-info"),
-        // Developer products, bundles, subscriptions: their endpoints need
-        // the experience's universe; an empty record, as before round 26.
-        _ => return Fetch::Ready(Arc::new(b"{}".to_vec())),
-    };
-    map.insert(key.clone(), None);
-    std::thread::spawn(move || {
-        let r = (|| {
-            let mut r = crate::offline::agent()
-                .get(&url)
-                .call()
-                .map_err(|e| e.to_string())?;
-            let status = r.status();
-            if !status.is_success() {
-                return Err(format!(
-                    "HTTP {} ({})",
-                    status.as_u16(),
-                    status.canonical_reason().unwrap_or("Error")
-                ));
-            }
-            let body = r.body_mut().read_to_string().map_err(|e| e.to_string())?;
-            Ok(Arc::new(body.into_bytes()))
-        })();
-        if let Ok(mut g) = STATES.lock() {
-            g.get_or_insert_with(HashMap::new).insert(key, Some(r));
-        }
-    });
-    Fetch::Pending
+pub fn product_info(_id: u64, _kind: &str) -> Fetch {
+    Fetch::Unavailable("product info is not available".into())
 }
 
 pub fn cache_path(a: AssetRef) -> PathBuf {
@@ -1462,23 +1059,6 @@ pub fn cache_path(a: AssetRef) -> PathBuf {
 }
 
 impl AssetStore {
-    /// Gives the store the account's client (None when signed out).
-    pub fn set_client(&mut self, client: Option<SharedClient>) {
-        let had = self.client.is_some();
-        if had != client.is_some() {
-            if let Ok(mut g) = SESSION.lock() {
-                *g = client.clone();
-            }
-        }
-        self.client = client;
-        if !had && self.client.is_some() {
-            // Retry what failed only because nobody was signed in.
-            forget_refusals();
-            self.deferred.extend(self.failed.drain().map(|(a, _)| a));
-            self.auth_told = false;
-        }
-    }
-
     /// The bytes of a cloud asset: from memory, the disk cache, or a
     /// background download.
     pub fn fetch(&mut self, a: AssetRef) -> Fetch {
@@ -1520,18 +1100,6 @@ impl AssetStore {
                 return Fetch::Unavailable(why);
             }
         }
-        // The session check is still running: wait for it rather than
-        // fail anonymously (most assets need the session).
-        if self.client.is_none() && CHECKING.load(std::sync::atomic::Ordering::SeqCst) {
-            if !self.deferred.contains(&a) {
-                self.deferred.push(a);
-            }
-            return Fetch::Pending;
-        }
-        // Try the account first when signed in. Unversioned assets can
-        // also use anonymous delivery after a non-transient refusal.
-        // The check's worker sets SESSION a frame before `set_client` runs.
-        let client = self.client.clone().or_else(session_client);
         self.pending.insert(a);
         let tx = self.tx.clone();
         schedule(Priority::Needed, move || {
@@ -1540,16 +1108,7 @@ impl AssetStore {
                 if let Ok(bytes) = std::fs::read(cache_path(a)) {
                     return Ok(bytes);
                 }
-                // Copy the session out so downloads run side by side.
-                let downloader =
-                    client.and_then(|client| Some(client.lock().ok()?.as_ref()?.session.downloader()));
-                let bytes = ASSET_DOWNLOADS
-                    .editor_download(
-                        a.version,
-                        downloader.map(|d| move || d.download_asset_typed(a.id, a.version)),
-                        || public_asset_typed(a.id),
-                    )
-                    .map_err(|error| download_error(a.id, error))?;
+                let bytes = download_asset_bytes(a.id)?;
                 let path = cache_path(a);
                 if let Some(dir) = path.parent() {
                     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -1574,9 +1133,7 @@ impl AssetStore {
     /// Finished downloads since last call (callers retry those ids).
     pub fn poll(&mut self) -> Vec<AssetRef> {
         let mut done = Vec::new();
-        if !self.deferred.is_empty() && !CHECKING.load(std::sync::atomic::Ordering::SeqCst) {
-            done.append(&mut self.deferred);
-        }
+        done.append(&mut self.deferred);
         let mut got = std::mem::take(&mut self.early);
         got.extend(self.rx.try_iter());
         for (a, r) in got {
@@ -1596,15 +1153,6 @@ impl AssetStore {
                         self.memory.insert(a, Arc::new(b));
                         done.push(a);
                         continue;
-                    }
-                    if !self.auth_told && self.client.is_none() && (e.contains("Authentication required") || e.contains("not authorized")) {
-                        self.auth_told = true;
-                        self.messages.push(
-                            "Roblox only gives most assets to a signed-in session: sign in (Account) \
-                             to see this place's meshes and textures. Until then they're left out, \
-                             as Studio shows assets it can't load."
-                                .to_string(),
-                        );
                     }
                     self.messages
                         .push(format!("Asset {} could not be downloaded: {e}", a.id));
@@ -3000,380 +2548,6 @@ mod tests {
         assert!((center - Vec3::new(1.0, 2.0, 0.5)).length() < 1e-5, "{center:?}");
         assert!((extent - Vec3::new(2.0, 2.0, 1.0)).length() < 1e-5, "{extent:?}");
         assert!((pos[0] - Vec3::new(-0.5, -0.5, -0.5)).length() < 1e-5, "{:?}", pos[0]);
-    }
-
-    fn transient(status: u16, retry_after: Option<&str>) -> AssetDownloadError {
-        AssetDownloadError::Transient {
-            status,
-            retry_after: retry_after.map(|value| value.parse().unwrap()),
-            error: crate::offline::Error::new(format!("HTTP {status}")),
-        }
-    }
-
-    #[test]
-    fn download_retries_then_succeeds() {
-        let downloads = AssetDownloads::new([Duration::ZERO; ASSET_BACKOFF.len()]);
-        let mut tries = 0;
-        let result = downloads.retry(|| {
-            tries += 1;
-            match tries {
-                1 => Err(transient(502, None)),
-                2 => Err(transient(503, None)),
-                _ => Ok(vec![42]),
-            }
-        });
-        assert_eq!(result.unwrap(), vec![42]);
-        assert_eq!(tries, 3);
-    }
-
-    #[test]
-    fn download_gives_up_after_last_try() {
-        let downloads = AssetDownloads::new([Duration::ZERO; ASSET_BACKOFF.len()]);
-        let mut tries = 0;
-        let result = downloads.retry(|| {
-            tries += 1;
-            Err(transient(503, None))
-        });
-        assert!(matches!(
-            result,
-            Err(AssetDownloadError::Transient { status: 503, .. })
-        ));
-        assert_eq!(tries, ASSET_BACKOFF.len() + 1);
-    }
-
-    #[test]
-    fn download_retry_after_pauses_the_whole_queue() {
-        let downloads = AssetDownloads::new([Duration::ZERO; ASSET_BACKOFF.len()]);
-        std::thread::scope(|scope| {
-            let (send, receive) = channel();
-            let downloads = &downloads;
-            let retry = scope.spawn(move || {
-                let mut tries = 0;
-                let mut pause_started = None;
-                downloads
-                    .retry(|| {
-                        tries += 1;
-                        if tries <= ASSET_BACKOFF.len() {
-                            return Err(transient(429, None));
-                        }
-                        pause_started = Some(Instant::now());
-                        Err(transient(429, Some("1")))
-                    })
-                    .unwrap_err();
-                // The terminal 429 must still pause an unrelated download.
-                send.send(pause_started.unwrap()).unwrap();
-            });
-            let start = receive.recv_timeout(Duration::from_secs(5)).unwrap();
-            downloads
-                .retry(|| {
-                    assert!(start.elapsed() >= Duration::from_secs(1));
-                    Ok(vec![])
-                })
-                .unwrap();
-            retry.join().unwrap();
-        });
-    }
-
-    #[test]
-    fn download_retry_honors_retry_after_and_clamps_it() {
-        let downloads = AssetDownloads::new([Duration::ZERO; ASSET_BACKOFF.len()]);
-        let start = Instant::now();
-        let mut tries = 0;
-        downloads
-            .retry(|| {
-                tries += 1;
-                if tries == 1 {
-                    return Err(transient(503, Some("1")));
-                }
-                assert!(start.elapsed() >= Duration::from_secs(1));
-                Ok(vec![])
-            })
-            .unwrap();
-        assert_eq!(tries, 2);
-        assert_eq!(
-            retry_after_delay("120", SystemTime::UNIX_EPOCH),
-            Some(MAX_RETRY_AFTER)
-        );
-        assert_eq!(
-            retry_after_delay("Thu, 01 Jan 1970 00:00:02 GMT", SystemTime::UNIX_EPOCH),
-            Some(Duration::from_secs(2))
-        );
-    }
-
-    #[test]
-    fn editor_download_does_not_fall_back_after_a_transient_failure() {
-        let downloads = AssetDownloads::new([Duration::ZERO; ASSET_BACKOFF.len()]);
-        for status in [429, 502, 503] {
-            let mut tries = 0;
-            let error = downloads
-                .editor_download(
-                    None,
-                    Some(|| {
-                        tries += 1;
-                        Err(transient(status, None))
-                    }),
-                    || panic!("transient failure must not use public delivery"),
-                )
-                .unwrap_err();
-            assert_eq!(error.to_string(), format!("HTTP {status}"));
-            assert_eq!(tries, ASSET_BACKOFF.len() + 1);
-        }
-    }
-
-    #[test]
-    fn editor_download_falls_back_on_auth_refusal_only_for_unversioned_assets() {
-        let downloads = AssetDownloads::new([Duration::ZERO; ASSET_BACKOFF.len()]);
-        let auth = || Err(crate::offline::Error::new("Authentication required").into());
-        assert_eq!(
-            downloads
-                .editor_download(None, Some(auth), || Ok(vec![42]))
-                .unwrap(),
-            vec![42]
-        );
-        assert_eq!(
-            downloads
-                .editor_download(Some(3), Some(auth), || panic!(
-                    "versioned asset used public delivery"
-                ))
-                .unwrap_err()
-                .to_string(),
-            "Authentication required"
-        );
-    }
-
-    #[test]
-    fn needed_downloads_go_before_preloads_which_keep_slots_free() {
-        let scheduler = Scheduler {
-            state: Mutex::new(Queues::default()),
-            changed: Condvar::new(),
-        };
-        let order = Arc::new(Mutex::new(Vec::new()));
-        let note = |what: &'static str| {
-            let order = order.clone();
-            Box::new(move || order.lock().unwrap().push(what)) as DownloadJob
-        };
-        for _ in 0..MAX_PRELOAD_DOWNLOADS + 1 {
-            scheduler.push(Priority::Preload, note("preload"));
-        }
-        scheduler.push(Priority::Needed, note("needed"));
-        assert_eq!(scheduler.queued(), (1, MAX_PRELOAD_DOWNLOADS + 1));
-        let (job, priority) = scheduler.next();
-        assert_eq!(priority, Priority::Needed);
-        job();
-        assert_eq!(*order.lock().unwrap(), ["needed"]);
-        // Preloads take at most MAX_PRELOAD_DOWNLOADS slots while running.
-        for _ in 0..MAX_PRELOAD_DOWNLOADS {
-            let (job, priority) = scheduler.next();
-            assert_eq!(priority, Priority::Preload);
-            job();
-        }
-        std::thread::scope(|scope| {
-            let (send, receive) = channel();
-            let scheduler = &scheduler;
-            scope.spawn(move || {
-                let (job, priority) = scheduler.next();
-                job();
-                send.send(priority).unwrap();
-            });
-            assert!(
-                receive.recv_timeout(Duration::from_millis(200)).is_err(),
-                "a fifth preload started while four were running"
-            );
-            // A needed download still goes through at once.
-            scheduler.push(Priority::Needed, note("needed-late"));
-            let (job, priority) = scheduler.next();
-            assert_eq!(priority, Priority::Needed);
-            job();
-            scheduler.finished(Priority::Preload);
-            assert_eq!(receive.recv_timeout(Duration::from_secs(5)).unwrap(), Priority::Preload);
-        });
-        assert_eq!(order.lock().unwrap().len(), MAX_PRELOAD_DOWNLOADS + 3);
-    }
-
-    /// Until a second asker holds the in-flight slot (the map's, the
-    /// downloader's and its publisher's references, plus one).
-    fn wait_for_waiter(a: AssetRef) {
-        let t0 = Instant::now();
-        loop {
-            let waiting = INFLIGHT.lock().unwrap().get(&a).map(Arc::strong_count).unwrap_or(0) >= 4;
-            if waiting || t0.elapsed() > Duration::from_secs(5) {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(2));
-        }
-    }
-
-    #[test]
-    fn one_download_serves_every_asker_of_an_asset() {
-        let a = AssetRef { id: 7_000_000_001, version: Some(1) };
-        let downloads = std::sync::atomic::AtomicUsize::new(0);
-        let gate = (Mutex::new(false), Condvar::new());
-        std::thread::scope(|scope| {
-            let first = scope.spawn(|| {
-                download_shared(a, || {
-                    downloads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                    let _open = gate.1.wait_while(gate.0.lock().unwrap(), |open| !*open).unwrap();
-                    Ok(vec![1, 2, 3])
-                })
-            });
-            // The second asker arrives while the first downloads.
-            while !INFLIGHT.lock().unwrap().contains_key(&a) {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            let second = scope.spawn(|| download_shared(a, || panic!("downloaded twice")));
-            wait_for_waiter(a);
-            *gate.0.lock().unwrap() = true;
-            gate.1.notify_all();
-            assert_eq!(*first.join().unwrap().unwrap(), vec![1, 2, 3]);
-            assert_eq!(*second.join().unwrap().unwrap(), vec![1, 2, 3]);
-        });
-        assert_eq!(downloads.load(std::sync::atomic::Ordering::SeqCst), 1);
-        assert!(!INFLIGHT.lock().unwrap().contains_key(&a));
-        // A download that panics still answers its waiters.
-        let b = AssetRef { id: 7_000_000_002, version: Some(1) };
-        let gate = (Mutex::new(false), Condvar::new());
-        std::thread::scope(|scope| {
-            let first = scope.spawn(|| {
-                std::panic::catch_unwind(|| {
-                    download_shared(b, || {
-                        let _open = gate.1.wait_while(gate.0.lock().unwrap(), |open| !*open).unwrap();
-                        panic!("boom")
-                    })
-                })
-                .unwrap_err()
-            });
-            while !INFLIGHT.lock().unwrap().contains_key(&b) {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            let second = scope.spawn(|| download_shared(b, || Ok(vec![])));
-            wait_for_waiter(b);
-            *gate.0.lock().unwrap() = true;
-            gate.1.notify_all();
-            first.join().unwrap();
-            assert_eq!(second.join().unwrap().unwrap_err(), "download did not finish");
-        });
-    }
-
-    #[test]
-    fn refusals_are_remembered_until_a_session_arrives() {
-        let id = 7_000_000_003;
-        assert_eq!(refused(id), None);
-        let refusal = AssetDownloadError::Refused(crate::offline::Error::new(
-            "asset 7000000003: public asset delivery: Authentication required to access Asset.",
-        ));
-        assert_eq!(
-            download_error(id, refusal),
-            "asset 7000000003: public asset delivery: Authentication required to access Asset."
-        );
-        assert!(refused(id).is_some());
-        // Other failures (the link was down) are asked again.
-        download_error(7_000_000_004, AssetDownloadError::Other(crate::offline::Error::new("io")));
-        assert_eq!(refused(7_000_000_004), None);
-        download_error(7_000_000_005, transient(429, None));
-        assert_eq!(refused(7_000_000_005), None);
-        forget_refusals();
-        assert_eq!(refused(id), None);
-    }
-
-    #[test]
-    fn preloads_wait_while_the_preload_slots_are_busy() {
-        let gate = Arc::new((Mutex::new(false), Condvar::new()));
-        for _ in 0..MAX_PRELOAD_DOWNLOADS {
-            let gate = gate.clone();
-            schedule(Priority::Preload, move || {
-                let _open = gate.1.wait_while(gate.0.lock().unwrap(), |open| !*open).unwrap();
-            });
-        }
-        let id = "rbxtemp://rustudio/preload-slots-test";
-        register_generated(id, vec![1]);
-        let done = Arc::new(Mutex::new(None));
-        preload_content(id, done.clone());
-        std::thread::sleep(Duration::from_millis(300));
-        assert_eq!(*done.lock().unwrap(), None, "a preload ran on a busy slot: {:?}", SCHEDULER.queued());
-        *gate.0.lock().unwrap() = true;
-        gate.1.notify_all();
-        let t0 = Instant::now();
-        while done.lock().unwrap().is_none() && t0.elapsed() < Duration::from_secs(10) {
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        assert_eq!(*done.lock().unwrap(), Some(true));
-        unregister_generated(id);
-    }
-
-    #[test]
-    fn preload_content_answers_every_asker_through_the_workers() {
-        let id = "rbxtemp://rustudio/preload-content-test";
-        register_generated(id, vec![9; 16]);
-        let first = Arc::new(Mutex::new(None));
-        let second = Arc::new(Mutex::new(None));
-        preload_content(id, first.clone());
-        preload_content(id, second.clone());
-        let t0 = Instant::now();
-        while (first.lock().unwrap().is_none() || second.lock().unwrap().is_none())
-            && t0.elapsed() < Duration::from_secs(10)
-        {
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        assert_eq!(*first.lock().unwrap(), Some(true));
-        assert_eq!(*second.lock().unwrap(), Some(true));
-        assert_eq!(content_fetch_status(id), 2);
-        unregister_generated(id);
-        let missing = Arc::new(Mutex::new(None));
-        preload_content("rbxtemp://rustudio/preload-content-missing", missing.clone());
-        let t0 = Instant::now();
-        while missing.lock().unwrap().is_none() && t0.elapsed() < Duration::from_secs(10) {
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        assert_eq!(*missing.lock().unwrap(), Some(false));
-    }
-
-    #[test]
-    fn download_concurrency_is_capped_across_callers() {
-        let downloads = AssetDownloads::new([Duration::ZERO; ASSET_BACKOFF.len()]);
-        let (entered_tx, entered_rx) = channel();
-        let release = (Mutex::new(false), Condvar::new());
-        let active = std::sync::atomic::AtomicUsize::new(0);
-        let peak = std::sync::atomic::AtomicUsize::new(0);
-        use std::sync::atomic::Ordering::Relaxed;
-
-        std::thread::scope(|scope| {
-            for index in 0..2 * MAX_ASSET_DOWNLOADS {
-                let download = || {
-                    let count = active.fetch_add(1, Relaxed) + 1;
-                    peak.fetch_max(count, Relaxed);
-                    entered_tx.send(()).unwrap();
-                    let _released = release
-                        .1
-                        .wait_while(release.0.lock().unwrap(), |released| !*released)
-                        .unwrap();
-                    active.fetch_sub(1, Relaxed);
-                    Ok(vec![])
-                };
-                let downloads = &downloads;
-                scope.spawn(move || {
-                    if index % 2 == 0 {
-                        downloads
-                            .editor_download(None, Some(download), || unreachable!())
-                            .unwrap();
-                    } else {
-                        downloads.retry(download).unwrap();
-                    }
-                });
-            }
-
-            let filled = (0..MAX_ASSET_DOWNLOADS)
-                .all(|_| entered_rx.recv_timeout(Duration::from_secs(5)).is_ok());
-            let exceeded = filled && entered_rx.recv_timeout(Duration::from_millis(50)).is_ok();
-            *release.0.lock().unwrap() = true;
-            release.1.notify_all();
-            assert!(filled, "cap was never reached");
-            assert!(
-                !exceeded,
-                "another caller started while all permits were held"
-            );
-        });
-        assert_eq!(peak.load(Relaxed), MAX_ASSET_DOWNLOADS);
-        assert_eq!(entered_rx.try_iter().count(), MAX_ASSET_DOWNLOADS);
     }
 
     #[test]

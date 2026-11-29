@@ -2132,7 +2132,6 @@ impl Game {
         // custom clips (game_avatar.rs).
         if rig_type == RigType::R15 && starter.is_none() {
             let rules = rustudio_engine::game_avatar::rules(&self.doc);
-            let client = self.account.shared_client();
             let mut packs = if rules.player_packs {
                 self.account.avatar().map(|l| l.animations.clone()).unwrap_or_default()
             } else {
@@ -2141,7 +2140,7 @@ impl Game {
             for (kind, id) in &rules.overrides {
                 packs.retain(|p| &p.0 != kind);
                 if *id > 0 {
-                    match rustudio_engine::game_avatar::package(client.as_ref(), *id) {
+                    match rustudio_engine::game_avatar::package(*id) {
                         Some(b) => packs.push((kind.clone(), *id, b)),
                         None => self.warn(format!("Game animation override {kind} {id} could not be downloaded")),
                     }

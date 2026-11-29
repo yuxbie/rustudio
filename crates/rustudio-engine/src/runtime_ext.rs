@@ -3514,49 +3514,12 @@ fn load_asset(lua: &Lua, id: u64) -> mlua::Result<Ref> {
     {
         return load_fbx(lua, id, &bytes);
     }
-    // Signed in, a model not on disk is downloaded (LoadAsset yields in
-    // Roblox; here it waits for the download), once per id per run.
-    // A session check still running at Play start is waited for (a server
-    // script's LoadAsset in its first frame), then the model is downloaded
-    // with the session; Roblox's refusal is kept for the message.
-    static FAILED: std::sync::Mutex<Option<HashMap<u64, String>>> = std::sync::Mutex::new(None);
-    let mut why = String::from("signed out");
-    let mut fetched = || -> Option<Vec<u8>> {
-        if !rustudio_core::assets::wait_for_session(std::time::Duration::from_secs(20)) {
-            return None;
-        }
-        let mut f = FAILED.lock().ok()?;
-        let map = f.get_or_insert_with(Default::default);
-        if let Some(e) = map.get(&id) {
-            why = e.clone();
-            return None;
-        }
-        match rustudio_core::assets::remote_cached(id) {
-            Ok(b) => Some((*b).clone()),
-            Err(e) => {
-                why = e.clone();
-                map.insert(id, e);
-                None
-            }
-        }
-    };
-    // The local store / upload ledger may hold an upload's *source* (a
-    // decal's .png): only a model counts, else Roblox's own asset (for a
-    // decal, the Model holding its Decal) is fetched.
     let is_model = |b: &Vec<u8>| b.starts_with(b"<roblox") || b.starts_with(b"<?xml");
     let bytes = path
         .and_then(|p| std::fs::read(p).ok())
         .filter(is_model)
         .or_else(|| std::fs::read(rustudio_core::assets::cache_dir().join(format!("assets/{id}_vlatest.bin"))).ok().filter(is_model))
-        .or_else(|| crate::runtime::outside_budget(lua, &mut fetched))
-        .filter(|b| {
-            let ok = is_model(b);
-            if !ok {
-                why = "Roblox's copy isn't a model".into();
-            }
-            ok
-        })
-        .ok_or_else(|| rt_err(format!("Asset {id} isn't available: not in the local asset store, upload ledger or cache, and Roblox refused it to this session ({why})")))?;
+        .ok_or_else(|| rt_err(format!("Asset {id} isn't available: not in the local asset store, upload ledger or cache")))?;
     let mut tmp = Document::decode(&bytes)
         .map_err(|e| rt_err(format!("Asset {id} couldn't be read: {e}")))?;
     let mut w = world(lua)?;
