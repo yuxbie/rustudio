@@ -27,7 +27,7 @@ jobs:
       - name: Update patched crates
         shell: bash
         run: |
-          for c in cookie url zstd zstd-safe heapless; do
+          for c in cookie url zstd zstd-safe heapless rstar; do
             cargo update -p "$c" || echo "skip $c"
           done
           git diff --stat Cargo.lock | tail -1
