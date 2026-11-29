@@ -64,11 +64,19 @@ Done when: `rustudio-engine` has no `roblox`, `rbx*://` or `core::offline` refer
 - [ ] (S) Delete `player/account.rs` stub and `game.account` once the Account window and Players use no session
 Done when: `grep -r "offline::" crates src` returns nothing.
 
+## Phase 3b: vertical slice (new)
+- [ ] (M) Empty place with an own blocky character (Part-based rig), walking, jumping and a basic camera, no downloaded content
+- [ ] (S) Save and load the place locally, Play and Stop work offline
+- [ ] (M) Export one Windows build that runs without the editor
+Done when: one tiny sample game goes from the editor to a standalone build before any multiplayer work starts.
+
 ## Phase 4: content and character system
 - [ ] (S) Remove `core/studio_content.rs` download (setup.rbxcdn.com), `--install-studio-content`, `RUSTUDIO_STUDIO_DIR`
 - [ ] (L) Own default content: fonts, textures, sounds, terrain colours, sky, `studs` texture, particles (own or CC0, credited)
 - [ ] (L) Own character system: blocky rig, own meshes, own animations (idle, walk, run, jump, fall, climb, swim)
 - [ ] (M) Own default scripts: Animate, controls, camera, health, respawn (rewritten, Humanoid API kept)
+- [ ] (M) Starter Kits: replaceable templates (Third-Person, First-Person, Top-Down, Platformer, No-Character) with own character, controls and camera scripts, chosen in New Place and copied into `StarterPlayerScripts`; `CharacterAutoLoads` off gives a game with no character
+- [ ] (S) Procedural animations in Luau (idle, walk, jump, fall) so no animation asset is needed
 - [ ] (M) Own in-game GUI set (optional, replaceable): chat, player list, health bar, backpack, emote menu, top bar; `StarterGui:SetCoreGuiEnabled` kept
 - [ ] (S) Remove Roblox avatar/catalog loading (`GetCharacterAppearanceAsync`, HumanoidDescription from web); description stays local
 - [ ] (S) Delete `assets/legacy-content.tsv`, Roblox `ReflectionMetadata.xml` dependence, `CREDITS.md` Roblox entries
