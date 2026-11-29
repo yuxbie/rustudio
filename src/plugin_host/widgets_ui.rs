@@ -1222,7 +1222,6 @@ impl Editor {
         // its mouse follows the pointer though egui's drag owns it)
         let pointer = resp
             .hover_pos()
-            .or_else(|| if self.toolbox_drag_in_live() { ctx.pointer_hover_pos() } else { None })
             .filter(|p| rect.contains(*p));
         let prev_xy = self.plugin_ui.view.xy;
         let was_over = prev_xy.is_some();

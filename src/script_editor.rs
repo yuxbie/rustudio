@@ -266,7 +266,6 @@ impl Editor {
     }
 
     pub fn script_tab_ui(&mut self, ui: &mut egui::Ui, r: Ref) {
-        self.live_draft_toolbar(ui,r);
         let Some(inst) = self.game.doc.dom.get_by_ref(r) else {
             ui.add_space(12.0);
             ui.label(RichText::new("This script is not in the DataModel being shown (it may belong to the edit copy while playing).").color(theme::TEXT_DIM));
@@ -278,7 +277,7 @@ impl Editor {
             _ => String::new(),
         };
         let full_name = self.full_name(r);
-        let follow_live_source=self.live_script_has_draft(r)==Some(false);
+        let follow_live_source=false;
         // A tab on screen is an open ScriptEditorService document.
         if !crate::plugin_host::script_docs::is_open(r) {
             crate::plugin_host::script_docs::open(r, None, true);

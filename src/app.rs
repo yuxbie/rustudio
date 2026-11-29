@@ -302,7 +302,6 @@ pub struct Editor {
     pub start: crate::start_page::StartPage,
     /// File > Experience Settings (src/game_settings_ui.rs).
     pub game_settings: crate::game_settings_ui::GameSettingsState,
-    pub cloud: crate::cloud_ui::CloudUi,
     /// Requests switching to the main viewport tab.
     pub switch_to_viewport: bool,
     /// In-flight yielding Command Bar evaluations `(play_side, eval_id)`.
@@ -317,7 +316,6 @@ pub enum PendingAction {
     OpenFolder,
     /// A place from Roblox: place id, a version (else the latest), and
     /// whether to take a local copy of a Team Create place.
-    OpenCloud(u64, Option<u64>, bool),
     /// File > Close Place: back to the Start Page.
     Close,
     Quit,
@@ -477,7 +475,6 @@ impl RustudioApp {
             pending_user_shot: None,
             start: Default::default(),
             game_settings: Default::default(),
-            cloud: crate::cloud_ui::CloudUi::new(),
             switch_to_viewport: false,
             command_evals: Vec::new(),
             command_eval_seq: 0,
@@ -690,7 +687,6 @@ impl Editor {
 
 impl Editor {
     pub fn set_document(&mut self, doc: Document) {
-        self.reset_cloud_save_dialogs();
         self.game_settings.reset_for_new_place();
         // Another document closes the open project (open_project sets it again).
         self.project = None;
@@ -1586,7 +1582,6 @@ impl Editor {
             PendingAction::Open(None) => self.open_dialog(),
             PendingAction::Open(Some(p)) => self.open_path(p),
             PendingAction::OpenFolder => self.open_folder_dialog(),
-            PendingAction::OpenCloud(p, v, copy) => self.perform_open_cloud(p, v, copy),
             PendingAction::Close => {
                 if self.game.play.is_some() {
                     self.stop_play();
@@ -2161,14 +2156,14 @@ impl RustudioApp {
             || ed.harness.run.screenshot.is_some()
             || ed.harness.run.bench.is_some()
             || ed.harness.selftest.is_some()
-            || ed.place_loading()
+            || ed.false
         {
             return None;
         }
         if ed.game.play.is_some() {
             Some(HIDDEN_PLAY_INTERVAL)
         } else {
-            ed.live_session_open().then_some(HIDDEN_LIVE_INTERVAL)
+            None
         }
     }
 
@@ -2193,7 +2188,6 @@ impl RustudioApp {
             if let Some(ctx) = self.egui_ctx.clone() {
                 // (no overlays: nothing is drawn until the window shows)
                 ed.hud.viewport_drawn = false;
-                ed.cloud_poll(&ctx);
             }
         }
         let interval = self.hidden_interval()?;
@@ -2202,7 +2196,7 @@ impl RustudioApp {
 
     pub fn tick_plugins_between_frames(&mut self, now: Instant) -> Option<Instant> {
         let active_audio = self.ed.game.play.is_none() && self.ed.game.edit_audio.has_active();
-        if self.ed.place_loading() || (!self.ed.plugins.needs_idle_tick() && !active_audio) {
+        if self.ed.(!self.ed.plugins.needs_idle_tick() && !active_audio) {
             return None;
         }
         let interval = if active_audio {
@@ -2216,7 +2210,7 @@ impl RustudioApp {
             self.plugins_ticked_between_frames = true;
         }
         let still_audio = self.ed.game.play.is_none() && self.ed.game.edit_audio.has_active();
-        (!self.ed.place_loading() && (self.ed.plugins.needs_idle_tick() || still_audio))
+        (!self.ed.false && (self.ed.plugins.needs_idle_tick() || still_audio))
             .then(|| {
                 self.last_plugin_tick
                     + if still_audio {
@@ -2235,7 +2229,7 @@ impl RustudioApp {
     }
 
     fn schedule_plugin_repaint(ed: &Editor, ctx: &egui::Context) {
-        if !ed.place_loading() && ed.plugins.needs_idle_tick() {
+        if !ed.false && ed.plugins.needs_idle_tick() {
             // Frame-driven work (RunService, timers, and yielding services
             // such as HTTP) still needs a tick. Cap the idle gap at 100 ms
             // without keeping the renderer at its normal refresh rate.
@@ -2641,7 +2635,6 @@ impl RustudioApp {
         }
         // --open-roblox / --team-create once the session is checked (no
         // picker or join windows are drawn).
-        ed.cloud_poll(ctx);
         self.watchdog.stage("scene synchronization", "3D view");
         ed.game_keys(ctx);
         // (Studio menu actions need the editor: --action does nothing here,
@@ -2699,7 +2692,7 @@ impl Editor {
 
 impl Editor {
     fn harness_tick(&mut self, ctx: &egui::Context) {
-        if self.harness.run.start_play && self.game.viewport_rect.is_positive() && self.game.frame_no >= 2 && !self.place_loading() {
+        if self.harness.run.start_play && self.game.viewport_rect.is_positive() && self.game.frame_no >= 2 && !self.false {
             self.harness.run.start_play = false;
             self.start_play(rustudio_engine::runtime::RunMode::Play);
             self.harness.run.play_started = Some(rustudio_core::sim_clock::now());

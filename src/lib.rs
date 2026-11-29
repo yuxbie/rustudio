@@ -19,7 +19,6 @@
 
 pub mod anim_editor;
 pub mod command_bar;
-pub mod cloud_ui;
 pub mod ui_pointer;
 pub mod update;
 pub mod ribbon_quick;

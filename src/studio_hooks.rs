@@ -109,15 +109,12 @@ impl Editor {
         if self.game.is_playing() {
             return;
         }
-        if self.defer_play_until_loaded(mode) {
-            return;
-        }
         // (a teleport's new session keeps the Output, as Studio's does)
         let teleport = self.game.teleport_to.as_ref().map(|t| t.place_id);
         let clear_output = teleport.is_none()
             && self.harness.plain()
             && rustudio_core::rustudio_settings::studio_flag("Studio", "Clear Output On Start", true);
-        let live_ids = self.live_team_create_ids();
+        let live_ids: Option<(u64, u64)> = None;
         self.game.keep_game_settings = self.harness.keeps_game_settings();
         // Deterministic editor self-tests inspect intermediate VM state.
         let threaded = self.game.use_gameplay_worker() && self.harness.selftest.is_none();
@@ -136,7 +133,7 @@ impl Editor {
             let _ = completion.set(Err("A playtest is already running".into()));
             return;
         }
-        if self.place_loading() {
+        if self.false {
             let _ = completion.set(Err("The place is still loading".into()));
             return;
         }

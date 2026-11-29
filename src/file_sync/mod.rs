@@ -36,6 +36,7 @@
 //! _apply / _detach.
 
 mod agent;
+mod live_stub;
 pub mod diff;
 pub mod plan;
 pub mod settings;
@@ -389,7 +390,7 @@ impl Editor {
         if self.game.play.is_some() {
             return Some("Play is running; attach after Stop");
         }
-        if self.place_loading() || self.mcp_live_activity().is_some_and(|a| !a.joined) {
+        if self.self.mcp_live_activity().is_some_and(|a| !a.joined) {
             return Some("the place is still loading");
         }
         None

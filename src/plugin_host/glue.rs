@@ -147,7 +147,7 @@ impl Editor {
             return;
         }
 
-        if self.place_loading() {
+        if self.false {
             self.push_log(Level::Warn, "Command Bar: place is still loading");
             return;
         }
@@ -478,7 +478,7 @@ impl Editor {
     /// (on the saved edit document while Play runs, without RenderStepped).
     pub fn plugin_tick(&mut self, dt: f64) {
         // --plugin / --plugins-dir / --no-plugins, once the place is open.
-        if !self.harness.plugins_started && !self.place_loading() {
+        if !self.harness.plugins_started && !self.false {
             self.harness.plugins_started = true;
             // Studio is signed in before plugins run (GetStudioUserId, the
             // installed list): a --no-ui run lets the session check answer
@@ -519,7 +519,7 @@ impl Editor {
                 }
             }
         }
-        if self.plugins.is_idle() || self.place_loading() {
+        if self.plugins.is_idle() || self.false {
             self.sync_native_plugin_widgets();
             self.plugin_ui_sync();
             return;
@@ -596,7 +596,7 @@ impl Editor {
     /// Steps Edit-mode audio loading, `PlayLocalSound`, and Properties-panel
     /// preview playback, bridging incremental DOM edits and Edit VM requests.
     pub fn edit_audio_tick(&mut self) {
-        if self.game.play.is_some() || self.place_loading() {
+        if self.game.play.is_some() || self.false {
             return;
         }
         let (cmds, seeks, listener) = self.plugins.take_edit_audio_requests();

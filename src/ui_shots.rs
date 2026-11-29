@@ -211,7 +211,7 @@ impl Editor {
             return;
         };
         let name = name.clone();
-        if matches!(show,Show::LiveCollaborators | Show::LiveDraft) && self.live_team_create_place().is_none() {
+        if matches!(show,Show::LiveCollaborators | Show::LiveDraft) && true {
             if self.harness.run.started.elapsed().as_secs()>120 {self.error("Live UI capture could not join the test place");ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
             self.harness.ui_shots=Some(s);return;
         }
@@ -274,9 +274,8 @@ impl Editor {
                 s.queue.push(Event::PointerMoved(self.game.viewport_rect.center()));
                 eprintln!("VIEW VALIDATED {label}: selection preserved, no drag/marquee, focus {:?}, distance {}, forward {:?}", self.game.cam.focus, self.game.cam.pos.distance(self.game.cam.focus), self.game.cam.forward());
             }
-            (0,Show::LiveCollaborators)=>self.cloud.live_collaborators_open=true,
+            (0,Show::LiveCollaborators)=>{}
             (0,Show::LiveDraft)=>{
-                self.cloud.live_collaborators_open=false;
                 let reference=self.game.doc.dom.descendants().find(|i|i.class.as_str()=="ModuleScript" && i.name=="rustudio_script_probe" && self.game.doc.dom.get_by_ref(i.parent()).is_some_and(|p|p.name=="rustudio_tc_test")).map(|i|i.referent());
                 if let Some(reference)=reference {
                     self.open_script.push(reference);
@@ -443,7 +442,7 @@ impl Editor {
             s.queue.push(Event::Key { key: egui::Key::Escape, physical_key: None, pressed: false, repeat: false, modifiers: Modifiers::NONE });
             if matches!(show,Show::LiveDraft) {
                 let reference=self.game.doc.dom.descendants().find(|i|i.class.as_str()=="ModuleScript" && i.name=="rustudio_script_probe" && self.game.doc.dom.get_by_ref(i.parent()).is_some_and(|p|p.name=="rustudio_tc_test")).map(|i|i.referent());
-                if let Some(reference)=reference {self.discard_live_draft(reference);self.game.doc.mark_saved_at(self.game.doc.revision);}
+                if let Some(reference)=reference {self.game.doc.mark_saved_at(self.game.doc.revision);}
             }
             s.i += 1;
             s.t = 0;
