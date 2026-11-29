@@ -1861,9 +1861,6 @@ impl Game {
                             continue;
                         };
                         match msg.kind {
-                            RemoteKind::Event if rustudio_engine::runtime::domains::web_social::is_engine_msg(&msg.args) => {
-                                rustudio_engine::runtime::domains::web_social::engine_message(rt,remote,player,&msg.args,&c2s)
-                            }
                             RemoteKind::Event if rustudio_engine::runtime::domains::gui_input::is_engine_msg(&msg.args) => {
                                 rustudio_engine::runtime::domains::gui_input::engine_message(rt, remote, player, &msg.args, &c2s)
                             }
@@ -1905,11 +1902,6 @@ impl Game {
                 let s2c = |s: Ref| m.s2c.get(&s).copied();
                 for msg in to_client {
                     match msg.kind {
-                        RemoteKind::Event if rustudio_engine::runtime::domains::web_social::is_engine_msg(&msg.args) => {
-                            if let Some(remote)=m.s2c.get(&msg.inst).copied() {
-                                rustudio_engine::runtime::domains::web_social::engine_message(rt,remote,Ref::none(),&msg.args,&s2c);
-                            }
-                        }
                         RemoteKind::Event => {
                             if let Some(remote) = m.s2c.get(&msg.inst).copied() {
                                 rt.deliver_event(remote, "OnClientEvent", None, &msg.args, &s2c);

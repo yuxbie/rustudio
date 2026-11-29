@@ -36,7 +36,6 @@ use mlua::{Lua, MultiValue, Value};
 use rbx_dom_weak::types::Ref;
 
 #[path = "pages.rs"] pub mod pages;
-#[path = "web_social.rs"] pub mod web_social;
 #[path = "avatar.rs"] pub mod avatar;
 #[path = "data.rs"] pub mod data;
 #[path = "anim.rs"] pub mod anim;
@@ -68,7 +67,6 @@ pub use plugin_api::{
 pub fn methods() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
     const BUILT_IN: &[&[(&str, &str)]] = &[
         pages::METHODS,
-        web_social::METHODS,
         avatar::METHODS,
         data::METHODS,
         anim::METHODS,
@@ -96,7 +94,6 @@ pub fn lua_methods() -> impl Iterator<Item = &'static (&'static str, &'static st
         services::LUA_METHODS,
         assets_cloud::LUA_METHODS,
         &data::LUA_METHODS,
-        web_social::LUA_METHODS,
         geometry::LUA_METHODS,
         players_chat::LUA_METHODS,
         gui_input::LUA_METHODS,
@@ -108,7 +105,6 @@ pub fn lua_methods() -> impl Iterator<Item = &'static (&'static str, &'static st
 pub fn events() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
     const BUILT_IN: &[&[(&str, &str)]] = &[
         pages::EVENTS,
-        web_social::EVENTS,
         avatar::EVENTS,
         data::EVENTS,
         anim::EVENTS,
@@ -143,7 +139,6 @@ type PropGet = fn(&Lua, Ref, &str, &str) -> mlua::Result<Option<Value>>;
 /// domain fills the slot after them ([`prop_get_at`]).
 static PROP_GETS: [(&str, PropGet); 13] = [
     ("pages", pages::prop_get),
-    ("web_social", web_social::prop_get),
     ("avatar", avatar::prop_get),
     ("data", data::prop_get),
     ("anim", anim::prop_get),
@@ -293,7 +288,6 @@ type NewIndex = fn(&Lua, Ref, &str, &str, &Value) -> mlua::Result<bool>;
 /// registered domain fills the slot after them ([`newindex_at`]).
 static NEWINDEXES: [(&str, NewIndex); 13] = [
     ("pages", pages::newindex),
-    ("web_social", web_social::newindex),
     ("avatar", avatar::newindex),
     ("data", data::newindex),
     ("anim", anim::newindex),
@@ -408,7 +402,6 @@ type Call = fn(&Lua, &str, Ref, &MultiValue) -> Option<mlua::Result<MultiValue>>
 /// ([`call_at`]).
 static CALLS: [(&str, Call, &[(&str, &str)], &[(&str, &str)]); 13] = [
     ("pages", pages::call, pages::METHODS, pages::LUA_METHODS),
-    ("web_social", web_social::call, web_social::METHODS, web_social::LUA_METHODS),
     ("avatar", avatar::call, avatar::METHODS, avatar::LUA_METHODS),
     ("data", data::call, data::METHODS, &[]),
     ("anim", anim::call, anim::METHODS, anim::LUA_METHODS),
@@ -558,7 +551,6 @@ pub fn prop_get_masked(lua: &Lua, r: Ref, class: &str, key: &str, mask: u16) -> 
 pub fn write_acts(class: &str, key: &str) -> bool {
     false
         || pages::write_acts(class, key)
-        || web_social::write_acts(class, key)
         || avatar::write_acts(class, key)
         || data::write_acts(class, key)
         || anim::write_acts(class, key)
@@ -575,7 +567,6 @@ pub fn write_acts(class: &str, key: &str) -> bool {
 
 pub fn install(lua: &Lua) -> mlua::Result<()> {
     pages::install(lua)?;
-    web_social::install(lua)?;
     avatar::install(lua)?;
     data::install(lua)?;
     anim::install(lua)?;
@@ -599,10 +590,6 @@ pub fn step(lua: &Lua, dt: f64) -> mlua::Result<()> {
         {
             let _s = rustudio_core::bench::scope("dstep_pages");
             pages::step(lua, dt)?;
-        }
-        {
-            let _s = rustudio_core::bench::scope("dstep_web_social");
-            web_social::step(lua, dt)?;
         }
         {
             let _s = rustudio_core::bench::scope("dstep_avatar");
