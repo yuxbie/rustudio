@@ -395,6 +395,9 @@ pub fn insert_player_scripts(doc: &mut Document) -> Result<Vec<&'static str>, St
 }
 
 const BUILTIN_CONTROLS: &str = include_str!("../kits/third_person/RustudioControls.lua");
+const FIRST_PERSON_CONTROLS: &str = include_str!("../kits/first_person/RustudioControls.lua");
+const TOP_DOWN_CONTROLS: &str = include_str!("../kits/top_down/RustudioControls.lua");
+const PLATFORMER_CONTROLS: &str = include_str!("../kits/platformer/RustudioControls.lua");
 
 /// Places that bring their own camera or controls keep them; every other
 /// place gets rustudio's built-in third-person kit.
@@ -579,16 +582,31 @@ pub enum StarterKit {
     /// Built-in third-person character, camera and controls.
     #[default]
     ThirdPerson,
+    /// First-person camera and controls, character hidden.
+    FirstPerson,
+    /// Camera above the character, movement along the world axes.
+    TopDown,
+    /// Side-on camera, left/right and jump.
+    Platformer,
     /// No character and no camera or controls scripts.
     Empty,
 }
 
 impl StarterKit {
-    pub const ALL: [StarterKit; 2] = [StarterKit::ThirdPerson, StarterKit::Empty];
+    pub const ALL: [StarterKit; 5] = [
+        StarterKit::ThirdPerson,
+        StarterKit::FirstPerson,
+        StarterKit::TopDown,
+        StarterKit::Platformer,
+        StarterKit::Empty,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             StarterKit::ThirdPerson => "Third-Person",
+            StarterKit::FirstPerson => "First-Person",
+            StarterKit::TopDown => "Top-Down",
+            StarterKit::Platformer => "Platformer",
             StarterKit::Empty => "Empty (no character)",
         }
     }
@@ -609,8 +627,14 @@ pub fn apply_starter_kit(doc: &mut Document, kit: StarterKit) {
     let sp = ensure_child(doc, root, "StarterPlayer");
     let sps = ensure_child(doc, sp, "StarterPlayerScripts");
     match kit {
-        StarterKit::ThirdPerson => {
-            let r = doc.dom.insert(sps, script("LocalScript", "RustudioControls", BUILTIN_CONTROLS.to_string()));
+        StarterKit::ThirdPerson | StarterKit::FirstPerson | StarterKit::TopDown | StarterKit::Platformer => {
+            let controls = match kit {
+                StarterKit::FirstPerson => FIRST_PERSON_CONTROLS,
+                StarterKit::TopDown => TOP_DOWN_CONTROLS,
+                StarterKit::Platformer => PLATFORMER_CONTROLS,
+                _ => BUILTIN_CONTROLS,
+            };
+            let r = doc.dom.insert(sps, script("LocalScript", "RustudioControls", controls.to_string()));
             doc.mark_tree(r);
             let scs = ensure_child(doc, sp, "StarterCharacterScripts");
             for (class, name, source) in [("Script", "Health", BUILTIN_HEALTH), ("LocalScript", "Animate", BUILTIN_ANIMATE)] {
