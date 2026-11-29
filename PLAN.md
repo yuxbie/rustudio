@@ -23,7 +23,10 @@ Legend: [x] done, [ ] todo, (S/M/L) rough size. "Done when" is the acceptance te
   like asset/place ids, 312 `RUSTUDIO_*` env switches, about 2500 `.unwrap()`, flat `src/` with 56 top-level files.
 
 ## Phase 0: tooling [done]
-- [x] `cargo audit` job (non-blocking) in extra.yml
+- [x] `cargo audit` job (non-blocking) in extra.yml; extra jobs publish logs to branches `ci-audit`, `ci-quality`, `ci-windows`
+- [x] Patched advisories in Cargo.lock (cookie, url, zstd, zstd-safe, heapless) via the `update-lock` workflow
+- [ ] (S) Audit leftovers: unmaintained crates (chrono, paste, zbus_names, zvariant) and any remaining advisories; re-run audit
+- [ ] (S) Read `ci-windows` and `ci-quality` logs, fix Windows errors, then drop the non-blocking flag
 - [x] Fork imported, licenses kept (MIT/Apache); upstream history dropped
 - [x] GitHub Actions: cached `cargo check`, release job on demand, system deps (libudev etc.)
 - [x] `ci-log` branch with `check.log`; fast error loop without a local toolchain
