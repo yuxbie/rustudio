@@ -8,7 +8,7 @@
 //!   inside it). So a file saved changes only its own instance, whatever
 //!   else differs between the place and the files ("Place wins" leaves
 //!   those differences until their files change).
-//! - **Creates** (`Opts::create_missing`, Live Hydrate at attach): a node the
+//! - **Creates** (`Opts::create_missing`, Hydrate at attach): a node the
 //!   place lacks is built with its subtree; one the place has with another
 //!   class is replaced (counted as a replace in the preview).
 //! - **Deletes**: an instance that came from a file (`known`) whose file is
@@ -109,7 +109,7 @@ pub enum Step {
 #[derive(Default)]
 pub struct Plan {
     pub steps: Vec<Step>,
-    /// Things left alone and why (missing with Live Hydrate off, a model
+    /// Things left alone and why (missing with Hydrate off, a model
     /// not compared, an instance that can't be replaced).
     pub notes: Vec<String>,
 }
@@ -277,7 +277,7 @@ fn walk(doc: &Document, s: &Snap, r: Ref, parent_in: bool, scope: &Scope, known:
                     continue;
                 }
                 if !opts.create_missing {
-                    p.notes.push(format!("{}: not in the place (Live Hydrate is off)", child_path(doc, r, &c.name)));
+                    p.notes.push(format!("{}: not in the place (Hydrate is off)", child_path(doc, r, &c.name)));
                     continue;
                 }
                 let replace = pairing.other[i];
@@ -379,15 +379,14 @@ pub struct Applied {
     pub path: String,
     pub what: String,
     pub file: Option<PathBuf>,
-    /// The instance, for scripts whose Source was set (live commits).
+    /// The instance, for scripts whose Source was set .
     pub source_set: Option<Ref>,
-    /// Local instances touched by this step (for attributing Team Create failures).
+    /// Local instances touched by this step .
     pub refs: Vec<Ref>,
     pub error: Option<String>,
 }
 
-/// Applies a plan as document edits (undoable, journaled: a live Team
-/// Create document sends them).
+/// Applies a plan as document edits (undoable, journaled).
 pub fn apply(doc: &mut Document, plan: Plan) -> Vec<Applied> {
     let mut out = Vec::new();
     let mut sets: Vec<(Ref, rbx_dom_weak::Ustr, Variant)> = Vec::new();
@@ -438,146 +437,6 @@ pub fn apply(doc: &mut Document, plan: Plan) -> Vec<Applied> {
         doc.set_props("File Sync", sets, None);
     }
     out
-}
-
-/// Where a queued create goes: an instance the place has, or one an earlier
-/// item of the same queue made.
-#[derive(Clone, Copy, Debug)]
-pub enum Target {
-    Ref(Ref),
-    Made(usize),
-}
-
-/// One item of a live apply sent in batches (Team Create dropped the
-/// session on big single-frame applies): a create without its children
-/// (they follow as their own items, parents first), a set or a delete.
-pub enum Queued {
-    Create { parent: Target, slot: usize, snap: Box<Snap>, replace: Option<Ref>, file: Option<PathBuf>, top: bool },
-    Set { r: Ref, prop: String, value: Variant, file: Option<PathBuf> },
-    Delete { r: Ref, why: Why, file: Option<PathBuf> },
-}
-
-/// A plan cut into batch items; `made` holds what each create made.
-pub struct LiveQueue {
-    pub items: std::collections::VecDeque<Queued>,
-    pub made: Vec<Option<Ref>>,
-    /// Instances touched by the latest batch (including non-top child creates).
-    pub touched: Vec<Ref>,
-    /// Instances in the whole queue, and sent so far.
-    pub total: usize,
-    pub sent: usize,
-    pub last: Option<std::time::Instant>,
-}
-
-impl LiveQueue {
-    pub fn new(plan: Plan) -> LiveQueue {
-        let mut q = LiveQueue { items: Default::default(), made: Vec::new(), touched: Vec::new(), total: 0, sent: 0, last: None };
-        // Sets first (the scripts already there), creates, deletes last.
-        let mut later = Vec::new();
-        for step in plan.steps {
-            match step {
-                Step::Set { r, prop, value, file } => {
-                    q.total += 1;
-                    q.items.push_back(Queued::Set { r, prop, value, file });
-                }
-                Step::Create { parent, snap, replace, file } => q.push_create(Target::Ref(parent), *snap, replace, file, true),
-                Step::Delete { r, why, file } => later.push(Queued::Delete { r, why, file }),
-            }
-        }
-        q.total += later.len();
-        q.items.extend(later);
-        q
-    }
-
-    fn push_create(&mut self, parent: Target, mut snap: Snap, replace: Option<Ref>, file: Option<PathBuf>, top: bool) {
-        let slot = self.made.len();
-        self.made.push(None);
-        // A model file goes whole; a folder's children follow it.
-        let children = if snap.dom.is_some() { Vec::new() } else { std::mem::take(&mut snap.children) };
-        self.total += count(&snap);
-        self.items.push_back(Queued::Create { parent, slot, snap: Box::new(snap), replace, file, top });
-        for c in children {
-            let f = origin_file(c.origin.as_ref());
-            self.push_create(Target::Made(slot), c, None, f, false);
-        }
-    }
-
-    pub fn is_done(&self) -> bool {
-        self.items.is_empty()
-    }
-
-    /// Applies items until about `budget` instances went (at least one
-    /// item). Returns what was applied, for the log (creates inside a new
-    /// folder are folded into its line).
-    pub fn apply_batch(&mut self, doc: &mut Document, budget: usize) -> Vec<Applied> {
-        let mut out = Vec::new();
-        let mut used = 0;
-        let mut sets: Vec<(Ref, rbx_dom_weak::Ustr, Variant)> = Vec::new();
-        while let Some(item) = self.items.front() {
-            let weight = match item {
-                Queued::Create { snap, .. } => count(snap),
-                _ => 1,
-            };
-            if used > 0 && used + weight > budget.max(1) {
-                break;
-            }
-            used += weight;
-            self.sent += weight;
-            match self.items.pop_front().unwrap() {
-                Queued::Set { r, prop, value, file } => {
-                    let source = (prop == "Source").then_some(r);
-                    let what = match &value {
-                        Variant::String(s) if prop == "Source" => format!("Source ({} lines)", s.lines().count()),
-                        _ => format!("set {prop}"),
-                    };
-                    self.touched.push(r);
-                    out.push(Applied { path: tree::path(doc, r), what, file, source_set: source, refs: vec![r], error: None });
-                    sets.push((r, ustr(&prop), value));
-                }
-                Queued::Delete { r, why, file } => {
-                    let path = tree::path(doc, r);
-                    let refs = doc.subtree(r);
-                    let n = refs.len();
-                    self.touched.extend(refs.iter().copied());
-                    let gone = doc.remove(&[r]);
-                    let what = format!("deleted ({n} instance(s){})", if why == Why::Unknown { ", no file describes it" } else { ", its file is gone" });
-                    out.push(Applied { path, what, file, source_set: None, refs, error: (gone == 0).then(|| "it couldn't be deleted".into()) });
-                }
-                Queued::Create { parent, slot, snap, replace, file, top } => {
-                    let parent = match parent {
-                        Target::Ref(r) => Some(r),
-                        Target::Made(i) => self.made.get(i).copied().flatten(),
-                    };
-                    let Some(parent) = parent.filter(|p| doc.dom.get_by_ref(*p).is_some()) else {
-                        out.push(Applied { path: snap.name.clone(), what: "not created".into(), file, source_set: None, refs: Vec::new(), error: Some("its parent wasn't created".into()) });
-                        continue;
-                    };
-                    let path = child_path(doc, parent, &snap.name);
-                    let mut refs = Vec::new();
-                    if let Some(old) = replace {
-                        refs.extend(doc.subtree(old));
-                        doc.remove(&[old]);
-                    }
-                    match create(doc, parent, &snap) {
-                        Ok(r) => {
-                            self.made[slot] = Some(r);
-                            refs.extend(doc.subtree(r));
-                            self.touched.extend(refs.iter().copied());
-                            if top {
-                                out.push(Applied { path, what: format!("created {}", snap.class), file, source_set: None, refs, error: None });
-                            }
-                        }
-                        Err(e) => out.push(Applied { path, what: "not created".into(), file, source_set: None, refs, error: Some(e) }),
-                    }
-                }
-            }
-        }
-        if !sets.is_empty() {
-            doc.set_props("File Sync", sets, None);
-        }
-        self.last = Some(std::time::Instant::now());
-        out
-    }
 }
 
 /// One mapped path of the project and where it lands in the place.
@@ -685,11 +544,11 @@ mod tests {
                 "delete unknown ServerScriptService.Game.Prop",
             ]
         );
-        // Keep Unknowns: nothing deleted; Live Hydrate off: nothing created.
+        // Keep Unknowns: nothing deleted; Hydrate off: nothing created.
         let keep = Opts { keep_unknowns: true, create_missing: false, ..ALL_IN };
         let p = plan(&f.doc, &tree, &Scope::All, &none, keep);
         assert_eq!(kinds(&f.doc, &p), ["set ServerScriptService.Game.Main.Source", "set ServerScriptService.Game.Other.Source"]);
-        assert!(p.notes.iter().any(|n| n.contains("Game.Lib") && n.contains("Live Hydrate")), "{:?}", p.notes);
+        assert!(p.notes.iter().any(|n| n.contains("Game.Lib") && n.contains("Hydrate")), "{:?}", p.notes);
         // Only Code Mode: the Part (no code) is left alone.
         let code = Opts { code_only: true, ..ALL_IN };
         let k = kinds(&f.doc, &plan(&f.doc, &tree, &Scope::All, &none, code));
@@ -758,38 +617,6 @@ mod tests {
         let m = mappings(&f.doc, &tree, &std::fs::canonicalize(&f.dir).unwrap());
         assert_eq!(m.len(), 1);
         assert_eq!((m[0].place.as_str(), m[0].disk.as_str(), m[0].has, m[0].class.as_str(), m[0].files), ("ServerScriptService.Game", "src/server/", true, "Folder", 3));
-        let _ = std::fs::remove_dir_all(&f.dir);
-    }
-
-    /// A live apply cut into batches builds the same place as one apply:
-    /// parents before children, each batch within its budget.
-    #[test]
-    fn a_live_queue_builds_the_same_place_in_batches() {
-        let mut f = fixture("queue");
-        let root = std::fs::canonicalize(&f.dir).unwrap();
-        for i in 0..12 {
-            std::fs::create_dir_all(root.join(format!("src/server/Lib/Sub{}", i % 3))).unwrap();
-            std::fs::write(root.join(format!("src/server/Lib/Sub{}/M{i}.luau", i % 3)), format!("return {i}\n")).unwrap();
-        }
-        let tree = read(&f.dir);
-        let p = plan(&f.doc, &tree, &Scope::All, &HashMap::new(), ALL_IN);
-        let mut q = LiveQueue::new(p);
-        let total = q.total;
-        assert!(total > 16, "{total}");
-        let mut batches = 0;
-        while !q.is_done() {
-            let before = q.sent;
-            let out = q.apply_batch(&mut f.doc, 5);
-            assert!(q.sent - before <= 5, "batch of {}", q.sent - before);
-            assert!(out.iter().all(|a| a.error.is_none()), "{:?}", out.iter().map(|a| &a.error).collect::<Vec<_>>());
-            batches += 1;
-        }
-        assert_eq!(q.sent, total);
-        assert!(batches >= total / 5);
-        // Nothing left to do: the queue built what one apply would.
-        let again = plan(&f.doc, &tree, &Scope::All, &HashMap::new(), ALL_IN);
-        assert!(again.is_empty(), "{:?}", kinds(&f.doc, &again));
-        assert!(tree::resolve(&f.doc, "ServerScriptService.Game.Lib.Sub2.M11").is_ok());
         let _ = std::fs::remove_dir_all(&f.dir);
     }
 }

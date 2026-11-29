@@ -47,7 +47,6 @@ const MOD: Color32 = Color32::from_rgb(110, 168, 255);
 const DEL: Color32 = Color32::from_rgb(236, 104, 98);
 const ADD_BG: Color32 = Color32::from_rgb(30, 50, 38);
 const DEL_BG: Color32 = Color32::from_rgb(58, 32, 34);
-const LIVE: Color32 = Color32::from_rgb(196, 140, 30);
 
 fn ago(t: std::time::Instant) -> String {
     let s = t.elapsed().as_secs();
@@ -129,9 +128,6 @@ impl Editor {
             t += &format!(" · {} change(s) wait for your OK", p.lines.len());
         } else if a.deferred.is_some() {
             t += " · files changed during Play (applied at Stop)";
-        } else if !fs.commits.is_empty() {
-            let conflicts = fs.commits.iter().filter(|c| c.conflict).count();
-            t += &if conflicts > 0 { format!(" · {conflicts} script conflict(s) with the server") } else { format!(" · {} script commit(s) in flight", fs.commits.len()) };
         } else if let Some(e) = &fs.error {
             t += &format!(" · {e}");
         } else {
@@ -152,21 +148,11 @@ impl Editor {
         let Some(a) = &fs.att else {
             return if fs.error.is_some() { "Error".into() } else { "Not attached".into() };
         };
-        let conflicts = fs.commits.iter().filter(|c| c.conflict).count();
-        if conflicts > 0 {
-            return format!("{conflicts} conflict{}", plural(conflicts));
-        }
         if let Some(p) = &fs.pending {
             return format!("{} pending", p.lines.len());
         }
-        if let Some(q) = &fs.queue {
-            return format!("Sending {}/{}", q.sent, q.total);
-        }
         if a.deferred.is_some() {
             return "Waiting for Stop".into();
-        }
-        if !fs.commits.is_empty() {
-            return format!("Committing {}", fs.commits.len());
         }
         if fs.error.is_some() {
             return "Error".into();
@@ -197,7 +183,7 @@ impl Editor {
     /// project name's tooltip.
     fn file_sync_details(&self) -> String {
         let Some(a) = &self.file_sync.att else { return String::new() };
-        let mut t = format!("{}\n→ {}{}", a.st.file.display(), a.place_label, if a.live { " (live Team Create)" } else { "" });
+        let mut t = format!("{}\n→ {}", a.st.file.display(), a.place_label);
         t += &format!("\n{} instances from files", a.st.map.len());
         if let Some((at, what)) = &a.last_sync {
             t += &format!("\nLast sync {}: {what}", ago(*at));
@@ -262,7 +248,6 @@ impl Editor {
 
     /// The action's button; true when clicked.
     fn file_sync_action_button(&self, ui: &mut egui::Ui, action: Action) -> bool {
-        let live = self.file_sync.att.as_ref().is_some_and(|a| a.live);
         match action {
             Action::Attach => {
                 let blocked = self.file_sync_blocked();
@@ -274,9 +259,7 @@ impl Editor {
                 r.on_disabled_hover_text(blocked.map(|b| format!("Can't attach now: {b}")).unwrap_or_default()).clicked()
             }
             Action::Apply => {
-                let r = accent_button(ui, "Apply", if live { LIVE } else { theme::ACCENT });
-                let r = if live { r.on_hover_text("Applies to the live Team Create place: every collaborator gets it") } else { r };
-                r.clicked()
+                accent_button(ui, "Apply", theme::ACCENT).clicked()
             }
             Action::Retry => ui.button("Retry").on_hover_text("Compare every file with the place again").clicked(),
             Action::Detach => ui.button("Detach").on_hover_text("Stop syncing; the place keeps what it has").clicked(),
@@ -312,7 +295,6 @@ impl Editor {
 
     /// The popover under the top-bar button.
     pub fn file_sync_popover_ui(&mut self, ctx: &egui::Context) {
-        self.file_sync_never_confirm_ui(ctx);
         if !self.file_sync.popover {
             return;
         }
@@ -420,54 +402,6 @@ impl Editor {
         if clicked_outside || closed {
             self.file_sync.popover = false;
         }
-    }
-
-    /// The one confirmation for Display Prompts = Never in a live place.
-    fn file_sync_never_confirm_ui(&mut self, ctx: &egui::Context) {
-        let Some(c) = &self.file_sync.never_confirm else { return };
-        let previous = c.previous;
-        let deletes_ask = self.file_sync.settings.ask_deletes.asks(true);
-        let mut answer = None;
-        egui::Modal::new(egui::Id::new("filesync_never_confirm")).show(ctx, |ui| {
-            ui.set_width(340.0);
-            ui.label(RichText::new("Live place: changes will be sent to the server without asking. Continue?").strong());
-            if deletes_ask {
-                ui.add_space(2.0);
-                ui.label(RichText::new("Deletes still ask first (Safety › Ask Before Deletes).").size(12.0).color(theme::TEXT_DIM));
-            }
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("Cancel").clicked() {
-                        answer = Some(false);
-                    }
-                    if accent_button(ui, "Continue", theme::ACCENT).clicked() {
-                        answer = Some(true);
-                    }
-                });
-            });
-            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                answer = Some(false);
-            }
-        });
-        let Some(yes) = answer else { return };
-        self.file_sync.never_confirm = None;
-        if yes {
-            if let Some(file) = self.file_sync.att.as_ref().map(|a| a.st.file.clone()) {
-                if !self.file_sync.settings.live_never_ok.contains(&file) {
-                    self.file_sync.settings.live_never_ok.push(file);
-                }
-            }
-            self.file_sync.settings.prompts = Prompts::Never;
-            self.file_sync.save_settings();
-            self.file_sync_log(LogLevel::Info, "Display Prompts is Never for this project in live places: changes go to the server without asking", None);
-            // A batch that waited only for this goes now.
-            if previous.is_none() && self.file_sync.pending.as_ref().is_some_and(|p| p.reason == Reason::LiveNever) {
-                self.file_sync_answer(true);
-            }
-        }
-        // Cancel: a setting change goes back to `previous` (it was never
-        // stored); a batch that asked stays waiting in the panel.
     }
 
     // ------------------------------------------------------------ the panel
@@ -634,7 +568,6 @@ impl Editor {
             self.file_sync_attach_form(ui);
             return;
         }
-        self.file_sync_conflict_rows(ui);
         let Some(p) = &self.file_sync.pending else { return };
         let lines: Vec<Line> = p.lines.iter().map(|l| Line { kind: l.kind, path: l.path.clone(), class: l.class.clone(), prop: l.prop.clone(), file: l.file.clone(), old: l.old.clone(), new: l.new.clone(), instances: l.instances }).collect();
         let mut toggle = None;
@@ -720,40 +653,7 @@ impl Editor {
         }
     }
 
-    fn file_sync_conflict_rows(&mut self, ui: &mut egui::Ui) {
-        let conflicts: Vec<(rbx_dom_weak::types::Ref, String)> = self.file_sync.commits.iter().filter(|c| c.conflict).map(|c| (c.r, c.path.clone())).collect();
-        let mut action = None;
-        for (r, path) in conflicts {
-            let w = ui.available_width();
-            ui.allocate_ui_with_layout(Vec2::new(w, ROW_H), Layout::left_to_right(Align::Center), |ui| {
-                ui.set_min_size(Vec2::new(w, ROW_H));
-                ui.add_space(14.0);
-                ui.label(RichText::new("!").font(FontId::new(11.5, egui::FontFamily::Name("mono-bold".into()))).color(theme::ERROR));
-                ui.add_space(6.0);
-                let class = self.game.doc.class_of(r).map(|c| c.to_string()).unwrap_or_default();
-                let (ir, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                crate::icons::paint_class_icon(ui.painter(), ir, &class);
-                ui.add_space(4.0);
-                ui.label(RichText::new(leaf(&path)).size(13.0)).on_hover_text(format!("{path}\nChanged on the server since you had it: the file's version was not committed"));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.add_space(4.0);
-                    if ui.small_button("Keep server's").clicked() {
-                        action = Some((r, false));
-                    }
-                    if ui.small_button("Use file's").clicked() {
-                        action = Some((r, true));
-                    }
-                });
-            });
-        }
-        match action {
-            Some((r, true)) => self.file_sync_replace_conflict(r),
-            Some((r, false)) => self.file_sync_keep_server(r),
-            None => {}
-        }
-    }
-
-    /// Not attached: the project, how it attaches, whether it comes back.
+        /// Not attached: the project, how it attaches, whether it comes back.
     fn file_sync_attach_form(&mut self, ui: &mut egui::Ui) {
         let mut browse = false;
         let mut picked = None;
@@ -888,16 +788,11 @@ impl Editor {
         };
         group(ui, "attach", "On Attach", &mut |ui| {
             prop_row(ui, "Initial Sync", s.initial.hint(), |ui, v| combo(ui, "fs_set_initial", v, &mut s.initial, &Initial::ALL.map(|i| (i, i.label()))));
-            prop_row(ui, "Live Hydrate", "Create instances for mapped files the place doesn't have", |ui, _| check(ui, &mut s.hydrate));
+            prop_row(ui, "Hydrate", "Create instances for mapped files the place doesn't have", |ui, _| check(ui, &mut s.hydrate));
         });
         group(ui, "automation", "Automation", &mut |ui| {
             prop_row(ui, "Auto Attach", "Attach the remembered project when its place opens or is joined", |ui, _| check(ui, &mut s.auto_attach));
-            // Instances no file describes: kept where (one row for both flags).
-            let mut keep = (s.keep_unknowns_live, s.keep_unknowns);
-            prop_row(ui, "Keep Unknowns", "Instances inside mapped folders that no file describes are kept instead of deleted. An instance whose file is removed is still deleted", |ui, v| {
-                combo(ui, "fs_set_unknowns", v, &mut keep, &[((true, false), "Live places"), ((true, true), "Always"), ((false, false), "Never"), ((false, true), "Local places")])
-            });
-            (s.keep_unknowns_live, s.keep_unknowns) = keep;
+            prop_row(ui, "Keep Unknowns", "Instances inside mapped folders that no file describes are kept instead of deleted. An instance whose file is removed is still deleted", |ui, _| check(ui, &mut s.keep_unknowns));
         });
         group(ui, "twoway", "Two-Way Sync", &mut |ui| {
             prop_row(ui, "Two-Way Sync", "Write edits made here back to their files", |ui, _| check(ui, &mut s.two_way));
@@ -912,7 +807,7 @@ impl Editor {
             prop_row(
                 ui,
                 "Display Prompts",
-                "Whether changes from the files wait for your OK before they change the place.\nAlways: every batch.\nOver threshold: batches with more changes than Changes Threshold.\nNever: nothing waits, live places too (a live place asks you to confirm that once per project).\nDeletes follow Ask Before Deletes.",
+                "Whether changes from the files wait for your OK before they change the place.\nAlways: every batch.\nOver threshold: batches with more changes than Changes Threshold.\nNever: nothing waits (a live place asks you to confirm that once per project).\nDeletes follow Ask Before Deletes.",
                 |ui, v| combo(ui, "fs_set_prompts", v, &mut s.prompts, &Prompts::ALL.map(|p| (p, p.label()))),
             );
             prop_row(ui, "Changes Threshold", "With Display Prompts set to Over threshold: a batch with more changes than this waits for your OK", |ui, _| {
@@ -921,16 +816,8 @@ impl Editor {
             prop_row(
                 ui,
                 "Ask Before Deletes",
-                "A batch that deletes instances waits for your OK, whatever Display Prompts says.\nAlways / only in live Team Create places / never.",
+                "A batch that deletes instances waits for your OK, whatever Display Prompts says.\nAlways / never.",
                 |ui, v| combo(ui, "fs_set_deletes", v, &mut s.ask_deletes, &AskDeletes::ALL.map(|a| (a, a.label()))),
-            );
-            prop_row(
-                ui,
-                "Live Batch Size",
-                "Live Team Create places: changes go to the server this many instances at a time, a quarter second apart (0: all at once). Large single sends have dropped the session",
-                |ui, _| {
-                    ui.add(egui::DragValue::new(&mut s.live_batch).range(0..=10_000));
-                },
             );
             prop_row(ui, "Diff Lines Limit", "Most diff lines the change list draws", |ui, _| {
                 ui.add(egui::DragValue::new(&mut s.diff_lines).range(10..=100_000));
@@ -959,12 +846,6 @@ impl Editor {
             }
         }
         self.file_sync.folded = folded;
-        // Never picked while attached to a live place: confirmed once per project.
-        let old = self.file_sync.settings.prompts;
-        if s.prompts == Prompts::Never && old != Prompts::Never && self.file_sync.att.as_ref().is_some_and(|a| a.live) && !self.file_sync_never_ok() {
-            s.prompts = old;
-            self.file_sync.never_confirm = Some(super::NeverConfirm { previous: Some(old) });
-        }
         if s != self.file_sync.settings {
             self.file_sync.settings = s;
             self.file_sync.save_settings();

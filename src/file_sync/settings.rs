@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 pub enum Initial {
     /// The differences are shown; Apply makes the files win.
     Preview,
-    /// The files win at once (still asks over the threshold / in live places).
+    /// The files win at once (still asks over the threshold).
     Files,
     /// The place is kept as it is; only files changed from now on sync.
     Place,
@@ -32,7 +32,7 @@ impl Initial {
     pub fn hint(self) -> &'static str {
         match self {
             Initial::Preview => "Compare the files with the place and show what would change; Apply makes the files win",
-            Initial::Files => "Apply the files to the place at once (still asks over the changes threshold, and always in live places)",
+            Initial::Files => "Apply the files to the place at once (still asks over the changes threshold)",
             Initial::Place => "Keep the place as it is; only files changed after attaching are synced",
         }
     }
@@ -74,26 +74,21 @@ impl Prompts {
 #[serde(rename_all = "lowercase")]
 pub enum AskDeletes {
     Always,
-    Live,
+    #[serde(alias = "live")]
     Never,
 }
 
 impl AskDeletes {
-    pub const ALL: [AskDeletes; 3] = [AskDeletes::Always, AskDeletes::Live, AskDeletes::Never];
+    pub const ALL: [AskDeletes; 2] = [AskDeletes::Always, AskDeletes::Never];
     pub fn label(self) -> &'static str {
         match self {
             AskDeletes::Always => "Always",
-            AskDeletes::Live => "In live places",
             AskDeletes::Never => "Never",
         }
     }
     /// Whether a batch with deletes asks, here.
-    pub fn asks(self, live: bool) -> bool {
-        match self {
-            AskDeletes::Always => true,
-            AskDeletes::Live => live,
-            AskDeletes::Never => false,
-        }
+    pub fn asks(self) -> bool {
+        self == AskDeletes::Always
     }
 }
 
@@ -121,7 +116,7 @@ impl LogLevel {
 /// A project attached to a place, to attach again when it opens.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Remembered {
-    /// "place:<id>" (a Roblox or live Team Create place) or "file:<path>".
+    /// "place:<id>" or "file:<path>".
     pub place: String,
     pub project: PathBuf,
     /// The place's name when it was remembered.
@@ -135,12 +130,11 @@ pub struct FileSyncSettings {
     pub initial: Initial,
     /// Attach the remembered project when its place opens (Auto Connect).
     pub auto_attach: bool,
-    /// Live Hydrate: at attach, create instances for mapped files the place
+    /// Hydrate: at attach, create instances for mapped files the place
     /// doesn't have (files added later are always created).
     pub hydrate: bool,
-    /// Keep Unknowns in local places / in live Team Create places.
+    /// Keep instances that no file describes.
     pub keep_unknowns: bool,
-    pub keep_unknowns_live: bool,
     /// Two-Way Sync: edits made in rustudio are written to the files.
     pub two_way: bool,
     /// Under Two-Way Sync: properties other than script Source too.
@@ -153,12 +147,6 @@ pub struct FileSyncSettings {
     pub threshold: usize,
     /// Batches that delete ask first (its own switch: not part of prompts).
     pub ask_deletes: AskDeletes,
-    /// Projects whose person confirmed "Never" in a live place (asked once).
-    pub live_never_ok: Vec<PathBuf>,
-    /// Live places: instances sent per batch, a quarter second apart (0: all
-    /// at once). Big single-frame applies dropped the Team Create session
-    /// (disconnect 0x104).
-    pub live_batch: usize,
     pub diff_lines: usize,
     pub log_level: LogLevel,
     pub remembered: Vec<Remembered>,
@@ -171,16 +159,13 @@ impl Default for FileSyncSettings {
             auto_attach: true,
             hydrate: true,
             keep_unknowns: false,
-            keep_unknowns_live: true,
             two_way: false,
             syncback_props: false,
             code_only: true,
             open_in_editor: false,
             prompts: Prompts::Threshold,
             threshold: 5,
-            ask_deletes: AskDeletes::Live,
-            live_never_ok: Vec::new(),
-            live_batch: 40,
+            ask_deletes: AskDeletes::Never,
             diff_lines: 3000,
             log_level: LogLevel::Info,
             remembered: Vec::new(),
@@ -233,19 +218,15 @@ impl FileSyncSettings {
 
     /// Whether a batch of `n` changes with `deletes` deletes waits for an
     /// OK: Display Prompts, then Ask Before Deletes. Nothing else overrides
-    /// the person's choice (a live place included).
-    pub fn asks(&self, n: usize, deletes: usize, live: bool) -> Option<super::Reason> {
+    /// the person's choice.
+    pub fn asks(&self, n: usize, deletes: usize) -> Option<super::Reason> {
         use super::Reason;
         match self.prompts {
             Prompts::Always => return Some(Reason::Always),
             Prompts::Threshold if n > self.threshold => return Some(Reason::Threshold),
             _ => {}
         }
-        (deletes > 0 && self.ask_deletes.asks(live)).then_some(Reason::Deletes)
-    }
-
-    pub fn keep_unknowns_for(&self, live: bool) -> bool {
-        if live { self.keep_unknowns_live } else { self.keep_unknowns }
+        (deletes > 0 && self.ask_deletes.asks()).then_some(Reason::Deletes)
     }
 }
 
@@ -257,8 +238,8 @@ mod tests {
     fn defaults_and_the_file_round_trip() {
         let s = FileSyncSettings::load(None);
         assert_eq!(s.initial, Initial::Preview);
-        assert!(s.auto_attach && s.hydrate && !s.two_way && !s.keep_unknowns && s.keep_unknowns_live);
-        assert_eq!((s.prompts, s.threshold, s.ask_deletes, s.live_batch), (Prompts::Threshold, 5, AskDeletes::Live, 40));
+        assert!(s.auto_attach && s.hydrate && !s.two_way && !s.keep_unknowns);
+        assert_eq!((s.prompts, s.threshold, s.ask_deletes), (Prompts::Threshold, 5, AskDeletes::Never));
         let dir = std::env::temp_dir().join(format!("rustudio-filesync-settings-{}", std::process::id()));
         let file = dir.join("file-sync.json");
         let mut s = s;
@@ -278,23 +259,17 @@ mod tests {
     }
 
     #[test]
-    fn prompts_follow_the_settings_in_live_places_too() {
+    fn prompts_follow_the_settings() {
         use super::super::Reason;
         let mut s = FileSyncSettings::default();
-        // Over the threshold asks, live or not; under it doesn't.
-        assert_eq!(s.asks(6, 0, true), Some(Reason::Threshold));
-        assert_eq!(s.asks(3, 0, true), None);
-        // Never is never, in a live place too.
+        assert_eq!(s.asks(6, 0), Some(Reason::Threshold));
+        assert_eq!(s.asks(3, 0), None);
         s.prompts = Prompts::Never;
-        assert_eq!(s.asks(500, 0, true), None);
-        // Deletes are their own visible switch (default: live places only).
-        assert_eq!(s.asks(1, 1, true), Some(Reason::Deletes));
-        assert_eq!(s.asks(1, 1, false), None);
-        s.ask_deletes = AskDeletes::Never;
-        assert_eq!(s.asks(500, 50, true), None);
+        assert_eq!(s.asks(500, 0), None);
+        assert_eq!(s.asks(1, 1), None);
         s.ask_deletes = AskDeletes::Always;
-        assert_eq!(s.asks(1, 1, false), Some(Reason::Deletes));
+        assert_eq!(s.asks(1, 1), Some(Reason::Deletes));
         s.prompts = Prompts::Always;
-        assert_eq!(s.asks(1, 0, false), Some(Reason::Always));
+        assert_eq!(s.asks(1, 0), Some(Reason::Always));
     }
 }

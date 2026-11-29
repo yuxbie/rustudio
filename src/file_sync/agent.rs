@@ -87,7 +87,6 @@ impl Editor {
                 "next": "file_sync_apply applies it (planned again against the files as they are now); file_sync_apply with skip=true drops it",
             })
         });
-        let commits: Vec<J> = fs.commits.iter().map(|c| json!({ "script": c.path, "sent": c.sent, "conflict": c.conflict, "seconds": c.since.elapsed().as_secs_f32() })).collect();
         json!({
             "status": status,
             "summary": text,
@@ -95,7 +94,6 @@ impl Editor {
             "project": att.st.file.display().to_string(),
             "place": att.place_label,
             "place_key": att.place_key,
-            "live_team_create": att.live,
             "instances_from_files": att.st.map.len(),
             "changes_applied": att.applied,
             "seconds_since_last_sync": att.last_sync.as_ref().map(|(t, _)| t.elapsed().as_secs_f32()),
@@ -103,13 +101,12 @@ impl Editor {
             "waiting_for_play_to_stop": att.deferred.is_some(),
             "mappings": att.mappings.iter().map(|m| json!({ "place": m.place, "disk": m.disk, "in_place": m.has, "class": m.class, "files": m.files })).collect::<Vec<_>>(),
             "pending": pending,
-            "live_script_commits": commits,
             "error": fs.error,
             "settings": {
                 "on_attach": fs.settings.initial.key(),
                 "two_way_sync": fs.settings.two_way,
-                "keep_unknowns": fs.settings.keep_unknowns_for(att.live),
-                "live_hydrate": fs.settings.hydrate,
+                "keep_unknowns": fs.settings.keep_unknowns,
+                "hydrate": fs.settings.hydrate,
                 "prompts": format!("{:?}", fs.settings.prompts).to_lowercase(),
                 "threshold": fs.settings.threshold,
             },
@@ -182,10 +179,9 @@ impl Editor {
             .filter(|e| e.id > log_from)
             .map(|e| json!({ "level": e.settings_label(), "text": e.text, "file": e.file, "status": e.status }))
             .collect();
-        let live = self.file_sync.att.as_ref().is_some_and(|a| a.live);
         Ok(json!({
             "log": applied,
-            "next": if live { "Live place: script commits are followed in file_sync_status (live_script_commits); team_create_wait waits for the session to settle." } else { "" },
+            "next": "",
         }))
     }
 
