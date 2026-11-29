@@ -127,44 +127,9 @@ pub fn is_animation_pack(kind: &str) -> bool {
     )
 }
 
-/// Fetches and resolves the signed-in person's avatar (runs on a worker
-/// thread): the session's own description, avatar.roblox.com/v1/avatar.
-pub fn load(client: &SharedClient, log: &mut dyn FnMut(String)) -> Result<AvatarLook, String> {
-    // As Studio does (sub_Studio): the avatar-fetch description for this
-    // place, whose resolvedAvatarType is the rig Roblox resolved. A local
-    // file has no place id, so place 0. Falls back to the session's own
-    // avatar.roblox.com/v1/avatar.
-    let (user_id, json) = {
-        let guard = client.lock().map_err(|_| "account busy".to_string())?;
-        let c = guard.as_ref().ok_or("signed out")?;
-        let id = c.user_id();
-        let fetched = c
-            .session
-            .get(&rustudio_core::offline::avatar::avatar_fetch_url(0, id))
-            .ok()
-            .filter(|(status, _)| *status == 200)
-            .and_then(|(_, text)| serde_json::from_str::<serde_json::Value>(&text).ok())
-            .filter(|v| v.get("resolvedAvatarType").is_some());
-        match fetched {
-            Some(v) => (id, v),
-            None => (id, c.avatar_json().map_err(|e| e.to_string())?),
-        }
-    };
-    let info = info_from_json(user_id, &json);
-    log(format!(
-        "Avatar of user {user_id}: {} with {} worn items",
-        if info.r15 { "R15" } else { "R6" },
-        info.assets.len()
-    ));
-    let mut look = look_from_info(client, user_id, &info, log)?;
-    look.emotes = emotes_of(&json);
-    if !look.emotes.is_empty() {
-        log(format!(
-            "Emotes: {}",
-            look.emotes.iter().map(|e| e.0.as_str()).collect::<Vec<_>>().join(", ")
-        ));
-    }
-    Ok(look)
+/// Online avatar loading is not available; games bring their own characters.
+pub fn load(_client: &SharedClient, _log: &mut dyn FnMut(String)) -> Result<AvatarLook, String> {
+    Err("online avatars are not available".into())
 }
 
 /// Equipped emotes from an avatar reply's `emotes`
@@ -677,42 +642,9 @@ fn child_named(doc: &doc::Document, parent: Ref, name: &str) -> Option<Ref> {
         .find(|c| doc.dom.get_by_ref(*c).is_some_and(|i| i.name == name))
 }
 
-/// An accessory as Studio's avatar loader gets it: asset delivery's
-/// `avatar_meshpart_accessory` form (a hat's Part + SpecialMesh handle comes
-/// back as a MeshPart handle, as in Studio's CreateHumanoidModelFromDescription),
-/// asked anonymously and cached; None when that form isn't served.
-pub fn meshpart_accessory(id: u64) -> Option<Vec<u8>> {
-    use std::io::Read;
-    let cache = rustudio_core::assets::cache_dir().join(format!("assets/{id}_avatar_meshpart_accessory.bin"));
-    if let Ok(b) = std::fs::read(&cache) {
-        if !b.is_empty() {
-            return Some(b);
-        }
-    }
-    let agent = rustudio_core::offline::agent();
-    let body = format!("[{{\"assetId\":{id},\"requestId\":\"0\",\"assetFormat\":\"avatar_meshpart_accessory\"}}]");
-    let mut r = agent
-        .post("https://assetdelivery.roblox.com/v1/assets/batch")
-        .header("Content-Type", "application/json")
-        .send(body.as_str())
-        .ok()?;
-    let text = r.body_mut().read_to_string().ok()?;
-    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
-    let loc = v.pointer("/0/location")?.as_str()?.to_string();
-    let mut r = agent.get(&loc).header("Accept-Encoding", "gzip").call().ok()?;
-    let mut bytes = Vec::new();
-    r.body_mut().with_config().limit(64 << 20).reader().read_to_end(&mut bytes).ok()?;
-    if bytes.starts_with(&[0x1f, 0x8b]) {
-        let mut out = Vec::new();
-        flate2::read::GzDecoder::new(&bytes[..]).read_to_end(&mut out).ok()?;
-        bytes = out;
-    }
-    decode_model(&bytes).ok()?;
-    if let Some(dir) = cache.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(&cache, &bytes);
-    Some(bytes)
+/// Online accessory delivery is not available.
+pub fn meshpart_accessory(_id: u64) -> Option<Vec<u8>> {
+    None
 }
 
 /// The head package for the avatar's rig. A head asset as served plainly is

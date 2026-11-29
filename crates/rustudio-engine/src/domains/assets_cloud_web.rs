@@ -3,7 +3,6 @@ use super::*;
 #[path = "assets_cloud_load.rs"]
 mod load;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
-use rustudio_core::offline::assets_cloud::Read;
 enum Reply { Json(String), Asset(Vec<u8>,u64) }
 #[derive(Default)]
 struct Jobs { next: u64, pending: HashMap<u64, Receiver<Result<Reply,String>>> }
@@ -45,50 +44,16 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
         let asset = matches!(name.as_str(), "LoadAsset"|"LoadAssetAsync"|"LoadAssetVersion");
         if asset && world(lua)?.side == Side::Client { return Err(rt_err(if name=="LoadAssetAsync" {"LoadAssetAsync cannot be used to load assets from the client"} else {"InsertService cannot be used to load assets from the client"})); }
         let id = if asset { Some(a.get::<u64>(1)?) } else { None };
-        let place = if asset { a.get::<u64>(2)? } else { 0 };
-        let read=match name.as_str() {
-            "CheckUploadCaptureStatusAsync"=>Read::CaptureStatus{token:a.get(1)?,server:a.get(2)?},
-            "GetAudioMetadataAsync"=>{
-                let list=a.get::<mlua::Table>(1)?;
-                if list.raw_len()>30{return Err(rt_err(format!("GetAudioMetadataAsync received {} assets which is over the maximum limit of 30.",list.raw_len())))}
-                let mut ids=Vec::new();
-                for v in list.sequence_values::<Value>() {
-                    let id=match v? {
-                        Value::Integer(n) if n>=0=>n as u64,
-                        Value::Number(n) if n>=0. && n.is_finite()=>n as u64,
-                        Value::String(s)=>{let raw=s.to_string_lossy();rustudio_core::assets::asset_ref(&raw).map(|a|a.id).or_else(||raw.parse().ok()).ok_or_else(||rt_err("Unable to cast value to ContentId"))?},
-                        _=>return Err(rt_err("Unable to cast value to ContentId")),
-                    };
-                    ids.push(id);
-                }
-                Read::AudioMetadata(ids)
-            },
-            "SearchAudio"|"SearchAudioAsync"=>Read::AudioSearch(serde_json::from_str(&a.get::<String>(1)?).map_err(|e|rt_err(e.to_string()))?),
-            "GetLatestAssetVersionAsync"=>Read::Latest(a.get(1)?),
-            "GetBundleDetailsAsync"=>Read::Bundle(a.get(1)?),
-            "GetAssetIdsForPackage"|"GetAssetIdsForPackageAsync"=>Read::Package(a.get(1)?),
-            "GetFreeModels"|"GetFreeModelsAsync"|"GetFreeDecals"|"GetFreeDecalsAsync"=>Read::Free{decals:name.contains("Decals"),keyword:a.get(1)?,page:a.get(2)?},
-            "GetGamePlacesAsync"=>Read::Places{universe:a.get(1)?,cursor:a.get(2)?},
-            "LoadAsset"|"LoadAssetAsync"|"LoadAssetVersion"=>Read::Bundle(0),
-            _=>return Err(rt_err("Unknown asset request")),
-        };
         let (tx,rx)=mpsc::channel();
         let mut jobs=lua.app_data_mut::<Jobs>().unwrap();jobs.next+=1;let token=jobs.next;jobs.pending.insert(token,rx);drop(jobs);
         std::thread::spawn(move || {
             let response=(|| {
-                if let Some(id)=id {
-                    let bytes=if name=="LoadAssetVersion" {
-                        let config=rustudio_core::offline::AccountConfig::load().map_err(|e|e.to_string())?;
-                        let c=rustudio_core::offline::Client::open(config).map_err(|e|e.describe())?;
-                        let url=format!("https://assetdelivery.roblox.com/v1/asset/?assetversionid={id}&serverplaceid={place}&scriptinsert=1&clientinsert=0");
-                        let (status,bytes)=c.session.fetch_bytes(&url,true).map_err(|e|e.to_string())?;
-                        if !(200..300).contains(&status){return Err(format!("HTTP {status}"))} bytes
-                    } else { load::asset_bytes(id).map_err(|e|studio_asset_error(id,&e))? };
-                    Ok(Reply::Asset(bytes,id))
-                } else {
-                    let config=rustudio_core::offline::AccountConfig::load().map_err(|e|e.to_string())?;
-                    let c=rustudio_core::offline::Client::open(config).map_err(|e|e.describe())?;
-                    read.fetch(&c.session).map(|v|Reply::Json(v.to_string())).map_err(|e|e.to_string())
+                match id {
+                    Some(id) if name!="LoadAssetVersion" => {
+                        let bytes=load::asset_bytes(id).map_err(|e|studio_asset_error(id,&e))?;
+                        Ok(Reply::Asset(bytes,id))
+                    }
+                    _ => Err(format!("{name} is not available: online asset services are not supported")),
                 }
             })();
             let _=tx.send(response);
