@@ -245,7 +245,6 @@ impl FileSync {
         }
         id
     }
-    }
 }
 
 /// Changes a script's file would make, for its kind.
