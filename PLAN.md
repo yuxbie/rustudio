@@ -38,19 +38,23 @@ Legend: [x] done, [ ] todo
 
 - [x] Cross-place teleport download removed (play_teleport only reuses the open place)
 
+- [x] Character builder (Roblox outfits/friends/search) removed; plugin model upload (SaveSelectedToRoblox) returns an error
+- [ ] Delete `core/offline.rs` once nothing names its types (Client, Session, Downloader, data, assets_cloud, characters, avatar)
+
 ## Phase 2: engine domains (crates/rustudio-engine)
 - [x] Replace `web_social*` (Marketplace, Social, Teleport, Group, Moderation, Ads, ...) with a no-op stub
 - [ ] Delete the `web_social` stub and unregister it from `domains/mod.rs`, `runtime.rs`, `play_teleport.rs`, `security.rs`
+- [x] DataStore/MessagingService/AssetService/Players web/avatar web now answer "not available" through `core::offline`
 - [ ] DataStoreService / OrderedDataStore / MemoryStore: local on-disk backend only (keep `data_local`, `data_memory`), drop cloud backend and `data_messaging` (MessagingService)
 - [ ] `assets_cloud_web`, `avatar_web`, `players_chat_web`: delete; Players avatar/appearance becomes local
 - [ ] Remove Roblox identity assumptions: user ids from login, `GetUserThumbnailAsync`, friends, groups, badges, `GamePassService`
 - [ ] HttpService: keep generic HTTP (ureq), drop Roblox-specific allow-lists and auth injection
-- [ ] Replace `rustudio_account` use in `avatar.rs`, `game_avatar.rs` and player crate (`rustudio-player/account.rs`)
+- [x] Replace `rustudio_account` use in `avatar.rs`, `game_avatar.rs` and player crate (`rustudio-player/account.rs`)
 
 ## Phase 3: network and account crates
-- [ ] Delete `crates/rustudio-account` (OAuth, `.ROBLOSECURITY`, Open Cloud, catalog, publish)
-- [ ] Delete `crates/rustudio-net` (matchmaker, QUIC `RbxTransport`, RUPP, CloudEdit, session crypto)
-- [ ] Remove their workspace entries and dependencies; drop unused deps (`rustls` vendor patch, `tungstenite` if unused)
+- [x] Delete `crates/rustudio-account` (OAuth, `.ROBLOSECURITY`, Open Cloud, catalog, publish)
+- [x] Delete `crates/rustudio-net` (matchmaker, QUIC `RbxTransport`, RUPP, CloudEdit, session crypto)
+- [x] Remove their workspace entries and dependencies; drop unused deps (`rustls` vendor patch, `tungstenite` if unused)
 - [ ] Design our own multiplayer later (separate project; not Roblox protocol compatible)
 
 ## Phase 4: content and assets
@@ -61,7 +65,8 @@ Legend: [x] done, [ ] todo
 - [ ] Replace default characters (R6/R15 `.rbxm`) with our own rigs
 - [ ] Remove `assets/legacy-content.tsv` and `ReflectionMetadata.xml` dependence on Roblox Studio files; generate our own metadata
 - [ ] Delete `CREDITS.md` entries for Roblox content; add credits for replacements
-- [ ] Core asset loader (`core/assets.rs`): local files only (project assets, embedded defaults), no CDN or login
+- [x] Core asset loader network layer cut: remote downloads return "unavailable" through inert `core::offline` stand-ins
+- [ ] Core asset loader (`core/assets.rs`): delete the dead download scheduler, rbxthumb/product-info fetchers; local files only (project assets, embedded defaults)
 
 ## Phase 5: URI schemes, formats, naming
 - [ ] Introduce own asset URI scheme (for example `asset://`, `assetid://` -> local asset table) and `rbxtemp://` equivalent
