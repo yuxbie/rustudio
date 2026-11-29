@@ -42,7 +42,7 @@ Legend: [x] done, [ ] todo, (S/M/L) rough size. "Done when" is the acceptance te
 - [x] (S) Remove dead menu entries (Toolbox, Asset Manager, Manage Plugins, Publish, Team Create) in `studio_ui.rs` menus and `action_state`
 - [x] (M) File Sync: drop live (Team Create) paths: `live_watch`, commits, drafts, `LiveActivity`
 - [x] (S) Delete `PendingAction::OpenCloud`, `restart` cloud branch, `live_*` shims in cloud_ui
-- [ ] (S) `update.rs` self-update: point at our own releases or remove
+- [x] (S) `update.rs` self-update removed (it pointed at the upstream feed); add our own updater with the release job in Phase 12
 - [ ] (M) Real Game Settings pages for our engine (World physics, Players, Rendering, Network, Data, Publishing)
 Done when: no `cloud`, `toolbox`, `plugin_store`, `team_create` identifiers remain in `src/`.
 

@@ -20,7 +20,6 @@
 pub mod anim_editor;
 pub mod command_bar;
 pub mod ui_pointer;
-pub mod update;
 pub mod ribbon_quick;
 #[cfg(target_os = "macos")]
 pub mod macos;

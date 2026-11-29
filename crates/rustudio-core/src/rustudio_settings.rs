@@ -392,14 +392,6 @@ pub const OPTS: &[Opt] = &[
         env: "RUSTUDIO_PROJECT_ANY_PATH",
         kind: OptKind::Bool,
     },
-    Opt {
-        key: "update_check",
-        cat: "Updates",
-        label: "Check for updates on start",
-        desc: "Looks for a newer rustudio release on GitHub when rustudio starts. Takes effect at the next start.",
-        env: "RUSTUDIO_NO_UPDATE_CHECK",
-        kind: OptKind::Bool,
-    },
 ];
 
 pub fn opt(key: &str) -> &'static Opt {
@@ -597,12 +589,6 @@ pub fn classic_death_sound_fetch() -> bool {
 /// only stops downloads (as before), so with it set a fetched file still plays.
 pub fn classic_death_sound_use() -> bool {
     env("RUSTUDIO_NO_STUDIO_FETCH").is_some() || saved("classic_death_sound").and_then(|v| v.as_bool()).unwrap_or(true)
-}
-
-/// The GitHub release check at start (`RUSTUDIO_UI_SHOTS` keeps it off too).
-pub fn update_check() -> bool {
-    env("RUSTUDIO_UI_SHOTS").is_none()
-        && resolve_off_switch(env("RUSTUDIO_NO_UPDATE_CHECK").is_some(), saved("update_check").as_ref(), true)
 }
 
 pub fn local_assets() -> Option<PathBuf> {
@@ -808,9 +794,6 @@ pub fn overridden_by(o: &Opt) -> Option<&'static str> {
     if env(o.env).is_some() {
         return Some(o.env);
     }
-    if o.key == "update_check" && env("RUSTUDIO_UI_SHOTS").is_some() {
-        return Some("RUSTUDIO_UI_SHOTS");
-    }
     None
 }
 
@@ -896,7 +879,6 @@ pub fn shown(o: &Opt) -> Shown {
         "builtin_animation_editor" => Shown::Choice(usize::from(builtin_tool_impl(BuiltinTool::AnimationEditor) == ToolImpl::Roblox)),
         "project_any_path" => Shown::Bool(project_any_path()),
         "classic_death_sound" => Shown::Bool(classic_death_sound_fetch()),
-        "update_check" => Shown::Bool(update_check()),
         "local_assets" => Shown::Path(local_assets().map(|p| p.display().to_string()).unwrap_or_default()),
         _ => Shown::Bool(false),
     }
@@ -1128,10 +1110,6 @@ mod tests {
         assert_eq!(saved("live_data"), Some(json!(true)));
         set_bool("live_data", false);
         assert_eq!(saved("live_data"), None);
-        set_bool("update_check", false);
-        assert_eq!(saved("update_check"), Some(json!(false)));
-        set_bool("update_check", true);
-        assert_eq!(saved("update_check"), None);
     }
 
     #[test]

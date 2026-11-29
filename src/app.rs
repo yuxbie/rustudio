@@ -325,7 +325,6 @@ pub enum PendingAction {
 
 pub struct RustudioApp {
     watchdog: crate::frame_watchdog::Watchdog,
-    updater: crate::update::Updater,
     pub(crate) last_ui_frame: Option<Instant>,
     last_plugin_tick: Instant,
     plugins_ticked_between_frames: bool,
@@ -616,7 +615,6 @@ impl RustudioApp {
         // `--play` starts once the 3D view has its size (Camera.ViewportSize).
         RustudioApp {
             watchdog: crate::frame_watchdog::Watchdog::new(egui_ctx.clone()),
-            updater: crate::update::Updater::start(),
             last_ui_frame: None,
             last_plugin_tick: Instant::now(),
             plugins_ticked_between_frames: false,
@@ -1606,10 +1604,7 @@ impl Editor {
         if let Some(path) = &self.game.doc.path {
             args.push(path.display().to_string());
         }
-        // After an update the running file was renamed: start the new one.
-        let exe = crate::update::installed_exe()
-            .or_else(|| std::env::current_exe().ok())
-            .unwrap_or_else(|| PathBuf::from("rustudio"));
+        let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("rustudio"));
         match std::process::Command::new(&exe).args(&args).spawn() {
             Ok(_) => std::process::exit(0),
             Err(e) => self.error(format!("Restart failed: couldn't start {}: {e}", exe.display())),
@@ -2256,9 +2251,6 @@ impl RustudioApp {
             ed.request(PendingAction::Open(Some(p)));
         }
         ed.poll_file_dialogs();
-        if let crate::update::Action::Restart = self.updater.show(&ctx) {
-            ed.request(PendingAction::Restart);
-        }
         ed.game.frame_no += 1;
         let frame_start = Instant::now();
         let now = Instant::now();
