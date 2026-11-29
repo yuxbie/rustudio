@@ -640,7 +640,6 @@ impl Editor {
             "promoted_groups": promoted_groups,
             "builtin_tools": {
                 "plugins_enabled": c.plugins_enabled,
-                "toolbox": c.toolbox.id(),
                 "terrain_editor": c.terrain_editor.id(),
                 "draggers": c.draggers.id(),
                 "view_selector": c.view_selector.id(),

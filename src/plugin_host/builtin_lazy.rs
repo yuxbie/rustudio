@@ -249,7 +249,6 @@ pub fn builtin_default_icon(plugin_name: &str, toolbar: &str, button_id: &str) -
         ("StyleEditor", _, _) => "rbxasset://studio_svg_textures/Shared/Ribbon/Dark/Medium/RibbonStyleEditor.png",
         ("TagEditor", _, _) => "rbxasset://studio_svg_textures/Shared/WidgetIcons/Dark/Large/TagEditor.png",
         ("TerrainEditor", _, _) => "rbxasset://studio_svg_textures/Shared/Ribbon/Dark/Medium/RibbonTerrain.png",
-        ("Toolbox", _, _) => "rbxasset://studio_svg_textures/Shared/Ribbon/Dark/Medium/RibbonToolbox.png",
         ("UIEditor", _, _) => "rbxasset://studio_svg_textures/Shared/Ribbon/Dark/Medium/RibbonGUI.png",
         ("ViewSelector", _, _) => "rbxasset://studio_svg_textures/Shared/Ribbon/Dark/Medium/RibbonViewportFrame.png",
         ("WindControl", _, _) => "rbxasset://studio_svg_textures/Shared/WidgetIcons/Dark/Large/GlobalWindControl.png",
@@ -565,20 +564,6 @@ const MANIFESTS: &[LazyManifest] = &[
         studio_deny_listed: false,
     },
     LazyManifest {
-        stem: "Toolbox",
-        buttons: &[btn(
-            "luaToolboxToolbar",
-            "luaToolboxButton",
-            "luaToolboxButton",
-            "Insert items from the toolbox",
-            "",
-            true,
-        )],
-        actions: &[],
-        wake: &[],
-        studio_deny_listed: false,
-    },
-    LazyManifest {
         stem: "ViewSelector",
         buttons: &[btn(
             "ViewSelector",
@@ -840,13 +825,6 @@ const MANIFESTS: &[LazyManifest] = &[
         studio_deny_listed: true,
     },
     // --- Older pre-0.748 Studio installs ---
-    LazyManifest {
-        stem: "DEPRECATED_AssetManager",
-        buttons: &[],
-        actions: &[],
-        wake: &[],
-        studio_deny_listed: true,
-    },
     LazyManifest {
         stem: "R15Migrator",
         buttons: &[LazyButton {

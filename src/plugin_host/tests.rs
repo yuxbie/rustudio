@@ -869,21 +869,6 @@ fn deferred_builtin_plugins_load_on_first_use() {
         "#,
     );
 
-    // 2) Toolbox-style: InitialEnabled=true opens immediately on load; lazy click must NOT toggle it off.
-    write_rbxm(
-        "Toolbox.rbxm",
-        r#"
-        print("tb_loaded")
-        local tb = plugin:CreateToolbar("luaToolboxToolbar")
-        local btn = tb:CreateButton("luaToolboxButton", "Insert items from the toolbox", "")
-        local w = plugin:CreateDockWidgetPluginGuiAsync("Toolbox", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Left, true, false, 300, 400))
-        btn.Click:Connect(function()
-            w.Enabled = not w.Enabled
-            print("tb_clicked", w.Enabled)
-        end)
-        "#,
-    );
-
     // 3) PathEditor-style: wakes on PluginAction or selecting a Path2D.
     write_rbxm(
         "PathEditor.rbxm",
@@ -921,13 +906,6 @@ fn deferred_builtin_plugins_load_on_first_use() {
         .and_then(|g| g.buttons.first())
         .expect("deferred TagEditor button")
         .r;
-    let tb_btn = model
-        .groups
-        .iter()
-        .find(|g| g.name == "luaToolboxToolbar")
-        .and_then(|g| g.buttons.first())
-        .expect("deferred Toolbox button")
-        .r;
     let path_act = model
         .actions
         .iter()
@@ -941,13 +919,6 @@ fn deferred_builtin_plugins_load_on_first_use() {
     let out = lines(&mut h);
     assert!(has(&out, "tag_loaded"), "{out:#?}");
     assert!(has(&out, "tag_clicked true"), "{out:#?}");
-
-    // Clicking Toolbox materializes it and leaves InitialEnabled=true open without toggling off.
-    h.trigger(Trigger::Fire(tb_btn, "Click"));
-    frames(&mut h, &mut doc, 5);
-    let out = lines(&mut h);
-    assert!(has(&out, "tb_loaded"), "{out:#?}");
-    assert!(!out.iter().any(|l| l.starts_with("tb_clicked")), "must not toggle off InitialEnabled widget: {out:#?}");
 
     // Triggering PathEditor's deferred action materializes it and fires Triggered.
     h.trigger(Trigger::Fire(path_act, "Triggered"));
@@ -993,7 +964,6 @@ fn builtin_tool_selector_registers_one_of_each_and_never_materializes_unchosen()
 
     for (file, tag) in [
         ("TagEditor.rbxm", "tag"),
-        ("Toolbox.rbxm", "toolbox"),
         ("TerrainEditor.rbxm", "terrain"),
         ("TerrainPaletteEditor.rbxm", "terrain_palette"),
         ("SelectDragger.rbxm", "select"),
@@ -1019,7 +989,6 @@ fn builtin_tool_selector_registers_one_of_each_and_never_materializes_unchosen()
         let mut h = PluginHost::default();
         let choices = BuiltinToolChoices {
             plugins_enabled: false,
-            toolbox: ToolImpl::Roblox,
             terrain_editor: ToolImpl::Roblox,
             draggers: ToolImpl::Roblox,
             view_selector: ToolImpl::Roblox,
@@ -1048,7 +1017,6 @@ fn builtin_tool_selector_registers_one_of_each_and_never_materializes_unchosen()
         assert_eq!(model.groups[0].plugin_name, "builtin_TagEditor.rbxm");
         // Attempt to wake / trigger unchosen plugins: must do nothing and never load them.
         for stem in [
-            "Toolbox",
             "TerrainEditor",
             "TerrainPaletteEditor",
             "SelectDragger",
@@ -1061,7 +1029,6 @@ fn builtin_tool_selector_registers_one_of_each_and_never_materializes_unchosen()
         ] {
             assert!(h.wake_plugin_by_name(stem).is_none(), "unchosen {stem} must not exist");
         }
-        h.trigger(Trigger::Button("luaToolboxToolbar".into(), "luaToolboxButton".into()));
         h.trigger(Trigger::Button("TerrainEditorLuaToolbarName".into(), "Editor".into()));
         h.trigger(Trigger::Button("Home".into(), "Select".into()));
         h.trigger(Trigger::Button("ViewSelector".into(), "ViewSelector".into()));
@@ -1076,7 +1043,6 @@ fn builtin_tool_selector_registers_one_of_each_and_never_materializes_unchosen()
     // 3) Each duplicated tool set to Roblox's registers only its plugin(s), promotes them out
     //    of the Plugins tab, and keeps every other duplicated plugin absent.
     let cases: &[(BuiltinTool, &[&str], &[&str])] = &[
-        (BuiltinTool::Toolbox, &["builtin_TagEditor.rbxm", "builtin_Toolbox.rbxm"], &["builtin_Toolbox.rbxm"]),
         (
             BuiltinTool::TerrainEditor,
             &["builtin_TagEditor.rbxm", "builtin_TerrainEditor.rbxm", "builtin_TerrainPaletteEditor.rbxm"],
@@ -1110,7 +1076,6 @@ fn builtin_tool_selector_registers_one_of_each_and_never_materializes_unchosen()
     for &(tool, expected_loaded, expected_promoted) in cases {
         let mut choices = BuiltinToolChoices { plugins_enabled: true, ..Default::default() };
         match tool {
-            BuiltinTool::Toolbox => choices.toolbox = ToolImpl::Roblox,
             BuiltinTool::TerrainEditor => choices.terrain_editor = ToolImpl::Roblox,
             BuiltinTool::Draggers => choices.draggers = ToolImpl::Roblox,
             BuiltinTool::ViewSelector => choices.view_selector = ToolImpl::Roblox,
@@ -1605,7 +1570,6 @@ fn all_nine_rust_builtin_suite_plugins_register_toggle_and_coordinate_with_choic
     // duplicated native Rust tools while keeping Command Bar.
     let all_roblox = BuiltinToolChoices {
         plugins_enabled: true,
-        toolbox: ToolImpl::Roblox,
         terrain_editor: ToolImpl::Roblox,
         draggers: ToolImpl::Roblox,
         view_selector: ToolImpl::Roblox,

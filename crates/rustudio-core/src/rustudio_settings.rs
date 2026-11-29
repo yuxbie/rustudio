@@ -93,13 +93,15 @@ impl ToolImpl {
     }
 }
 
+/// Studio built-in plugins that never load (cloud-backed).
+pub const BLOCKED_BUILTIN_STEMS: &[&str] = &["Toolbox", "AssetManager", "DEPRECATED_AssetManager"];
+
 pub const TOOL_IMPLS: &[(&str, &str)] = &[("rustudio", "rustudio's"), ("roblox", "Roblox's")];
 
 /// Duplicated Studio tools that can use either rustudio's native
 /// implementation or Roblox's built-in plugin when built-in plugins are on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BuiltinTool {
-    Toolbox,
     TerrainEditor,
     Draggers,
     ViewSelector,
@@ -109,8 +111,7 @@ pub enum BuiltinTool {
 }
 
 impl BuiltinTool {
-    pub const ALL: [BuiltinTool; 7] = [
-        BuiltinTool::Toolbox,
+    pub const ALL: [BuiltinTool; 6] = [
         BuiltinTool::TerrainEditor,
         BuiltinTool::Draggers,
         BuiltinTool::ViewSelector,
@@ -121,7 +122,6 @@ impl BuiltinTool {
 
     pub fn key(self) -> &'static str {
         match self {
-            BuiltinTool::Toolbox => "builtin_toolbox",
             BuiltinTool::TerrainEditor => "builtin_terrain_editor",
             BuiltinTool::Draggers => "builtin_draggers",
             BuiltinTool::ViewSelector => "builtin_view_selector",
@@ -133,7 +133,6 @@ impl BuiltinTool {
 
     pub fn env(self) -> &'static str {
         match self {
-            BuiltinTool::Toolbox => "RUSTUDIO_BUILTIN_TOOLBOX",
             BuiltinTool::TerrainEditor => "RUSTUDIO_BUILTIN_TERRAIN_EDITOR",
             BuiltinTool::Draggers => "RUSTUDIO_BUILTIN_DRAGGERS",
             BuiltinTool::ViewSelector => "RUSTUDIO_BUILTIN_VIEW_SELECTOR",
@@ -146,9 +145,7 @@ impl BuiltinTool {
     /// Maps a Studio built-in `.rbxm` file stem to the duplicated tool it
     /// implements, if any.
     pub fn for_plugin_stem(stem: &str) -> Option<Self> {
-        if stem.eq_ignore_ascii_case("Toolbox") {
-            Some(BuiltinTool::Toolbox)
-        } else if stem.eq_ignore_ascii_case("TerrainEditor")
+        if stem.eq_ignore_ascii_case("TerrainEditor")
             || stem.eq_ignore_ascii_case("TerrainPaletteEditor")
         {
             Some(BuiltinTool::TerrainEditor)
@@ -177,7 +174,6 @@ impl BuiltinTool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BuiltinToolChoices {
     pub plugins_enabled: bool,
-    pub toolbox: ToolImpl,
     pub terrain_editor: ToolImpl,
     pub draggers: ToolImpl,
     pub view_selector: ToolImpl,
@@ -191,7 +187,6 @@ impl BuiltinToolChoices {
     pub fn from_settings() -> Self {
         Self {
             plugins_enabled: builtin_plugins(),
-            toolbox: builtin_tool_impl(BuiltinTool::Toolbox),
             terrain_editor: builtin_tool_impl(BuiltinTool::TerrainEditor),
             draggers: builtin_tool_impl(BuiltinTool::Draggers),
             view_selector: builtin_tool_impl(BuiltinTool::ViewSelector),
@@ -206,7 +201,6 @@ impl BuiltinToolChoices {
     pub fn all_roblox() -> Self {
         Self {
             plugins_enabled: true,
-            toolbox: ToolImpl::Roblox,
             terrain_editor: ToolImpl::Roblox,
             draggers: ToolImpl::Roblox,
             view_selector: ToolImpl::Roblox,
@@ -218,7 +212,6 @@ impl BuiltinToolChoices {
 
     pub fn get(self, tool: BuiltinTool) -> ToolImpl {
         match tool {
-            BuiltinTool::Toolbox => self.toolbox,
             BuiltinTool::TerrainEditor => self.terrain_editor,
             BuiltinTool::Draggers => self.draggers,
             BuiltinTool::ViewSelector => self.view_selector,
@@ -243,6 +236,9 @@ impl BuiltinToolChoices {
     /// `plugins_enabled` is true.
     pub fn should_load_builtin_stem(self, stem: &str) -> bool {
         if !self.plugins_enabled {
+            return false;
+        }
+        if BLOCKED_BUILTIN_STEMS.iter().any(|b| stem.eq_ignore_ascii_case(b)) {
             return false;
         }
         match BuiltinTool::for_plugin_stem(stem) {
@@ -327,14 +323,6 @@ pub const OPTS: &[Opt] = &[
         desc: "Loads Roblox Studio's own built-in plugins from Studio's BuiltInPlugins folder in Edit mode when installed. Off by default. Applies when opening a place or restarting.",
         env: "RUSTUDIO_BUILTIN_PLUGINS",
         kind: OptKind::Bool,
-    },
-    Opt {
-        key: "builtin_toolbox",
-        cat: "Plugins",
-        label: "Toolbox",
-        desc: "Use rustudio's native Toolbox or Roblox's built-in Toolbox plugin. Applies when opening a place or restarting.",
-        env: "RUSTUDIO_BUILTIN_TOOLBOX",
-        kind: OptKind::Choice(TOOL_IMPLS),
     },
     Opt {
         key: "builtin_terrain_editor",
@@ -870,7 +858,6 @@ pub fn shown(o: &Opt) -> Shown {
         "live_data" => Shown::Bool(live_data_now()),
         "core_scripts" => Shown::Bool(core_scripts()),
         "builtin_plugins" => Shown::Bool(builtin_plugins()),
-        "builtin_toolbox" => Shown::Choice(usize::from(builtin_tool_impl(BuiltinTool::Toolbox) == ToolImpl::Roblox)),
         "builtin_terrain_editor" => Shown::Choice(usize::from(builtin_tool_impl(BuiltinTool::TerrainEditor) == ToolImpl::Roblox)),
         "builtin_draggers" => Shown::Choice(usize::from(builtin_tool_impl(BuiltinTool::Draggers) == ToolImpl::Roblox)),
         "builtin_view_selector" => Shown::Choice(usize::from(builtin_tool_impl(BuiltinTool::ViewSelector) == ToolImpl::Roblox)),
@@ -1040,7 +1027,6 @@ mod tests {
         // Built-in plugins OFF: always native regardless of per-tool settings, no built-in loads.
         let off = BuiltinToolChoices {
             plugins_enabled: false,
-            toolbox: ToolImpl::Roblox,
             terrain_editor: ToolImpl::Roblox,
             draggers: ToolImpl::Roblox,
             view_selector: ToolImpl::Roblox,
@@ -1077,15 +1063,9 @@ mod tests {
         assert!(native.should_load_builtin_stem("AssetImporter"));
 
         // Switching one tool to Roblox loads only its plugin(s).
-        let tb = BuiltinToolChoices { plugins_enabled: true, toolbox: ToolImpl::Roblox, ..Default::default() };
-        assert!(tb.use_roblox(BuiltinTool::Toolbox));
-        assert!(tb.should_load_builtin_stem("Toolbox"));
-        assert!(!tb.should_load_builtin_stem("TerrainEditor"));
-        assert!(!tb.should_load_builtin_stem("TerrainPaletteEditor"));
-        assert!(!tb.should_load_builtin_stem("SelectDragger"));
-        assert!(!tb.should_load_builtin_stem("ViewSelector"));
-        assert!(!tb.should_load_builtin_stem("RigGenerator"));
-        assert!(!tb.should_load_builtin_stem("MaterialPicker"));
+        let tb = BuiltinToolChoices::all_roblox();
+        assert!(!tb.should_load_builtin_stem("Toolbox"));
+        assert!(!tb.should_load_builtin_stem("AssetManager"));
 
         let mp = BuiltinToolChoices { plugins_enabled: true, material_picker: ToolImpl::Roblox, ..Default::default() };
         assert!(mp.use_roblox(BuiltinTool::MaterialPicker));
