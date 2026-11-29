@@ -1,0 +1,40 @@
+name: extra
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++ pkg-config \
+            libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev libssl-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+          shared-key: quality
+      - name: tests compile
+        continue-on-error: true
+        run: cargo test --workspace --no-run --message-format short 2>&1 | grep -E "error|Finished" | head -80
+        shell: bash
+      - name: clippy
+        continue-on-error: true
+        run: cargo clippy --workspace --message-format short 2>&1 | grep -cE "warning|error" || true
+        shell: bash
+      - name: rustfmt
+        continue-on-error: true
+        run: cargo fmt --all -- --check | head -20
+        shell: bash

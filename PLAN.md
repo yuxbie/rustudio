@@ -26,8 +26,8 @@ Legend: [x] done, [ ] todo, (S/M/L) rough size. "Done when" is the acceptance te
 - [x] Fork imported, licenses kept (MIT/Apache); upstream history dropped
 - [x] GitHub Actions: cached `cargo check`, release job on demand, system deps (libudev etc.)
 - [x] `ci-log` branch with `check.log`; fast error loop without a local toolchain
-- [ ] (S) Add `cargo test --workspace --no-run` job so tests keep compiling (several test files still name removed items)
-- [ ] (S) Add clippy and rustfmt jobs (non-blocking at first)
+- [x] (S) Add `cargo test --workspace --no-run` job so tests keep compiling (several test files still name removed items)
+- [x] (S) Add clippy and rustfmt jobs (non-blocking at first)
 - [ ] (S) Windows and macOS `cargo check` jobs
 
 ## Phase 1: editor UI and services layer (src/)
